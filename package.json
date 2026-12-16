@@ -1,0 +1,25 @@
+{
+  "name": "mafia-after-dark",
+  "version": "1.0.0",
+  "private": true,
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "mobile": "npm run start --workspace=apps/mobile",
+    "server": "npm run dev --workspace=apps/server",
+    "build:shared": "npm run build --workspace=packages/shared",
+    "build:game-engine": "npm run build --workspace=packages/game-engine",
+    "build:all": "npm run build:shared && npm run build:game-engine",
+    "test:all": "npm run test --workspaces",
+    "lint:all": "npm run lint --workspaces",
+    "typecheck:all": "npm run typecheck --workspaces"
+  },
+  "devDependencies": {
+    "typescript": "5.3.3"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}
