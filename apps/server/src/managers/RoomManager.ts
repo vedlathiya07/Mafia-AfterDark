@@ -24,7 +24,7 @@ import { logger } from '../services/logger';
 export interface RoomManagerEvents {
   'room:created': [ServerRoom];
   'room:deleted': [string]; // roomId
-  'room:player-joined': [string, RoomPlayer]; // roomId, player
+  'room:player-joined': [string, ConnectedPlayer]; // roomId, player
   'room:player-left': [string, string]; // roomId, playerId
   'room:host-changed': [string, string]; // roomId, newHostId
   'room:state-changed': [string, RoomState]; // roomId, newState
@@ -150,7 +150,7 @@ export class RoomManager extends EventEmitter<RoomManagerEvents> {
   /**
    * Join an existing room
    */
-  joinRoom(options: JoinRoomOptions): { room: ServerRoom; player: RoomPlayer; sessionToken: string } {
+  joinRoom(options: JoinRoomOptions): { room: ServerRoom; player: ConnectedPlayer; sessionToken: string } {
     const normalizedCode = normalizeRoomCode(options.code);
     const roomId = this.codeToRoomId.get(normalizedCode);
 
@@ -236,6 +236,7 @@ export class RoomManager extends EventEmitter<RoomManagerEvents> {
 
   /**
    * Leave a room
+   * Returns true if room still exists after player leaves, false if room was deleted
    */
   leaveRoom(roomId: string, playerId: string): boolean {
     const room = this.rooms.get(roomId);
@@ -270,9 +271,10 @@ export class RoomManager extends EventEmitter<RoomManagerEvents> {
     // Clean up empty rooms
     if (room.players.size === 0) {
       this.deleteRoom(roomId);
+      return false; // Room was deleted
     }
 
-    return true;
+    return true; // Room still exists
   }
 
   /**

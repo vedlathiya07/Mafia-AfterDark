@@ -13,6 +13,7 @@ import { roomManager } from './managers/RoomManager';
 import { sessionManager } from './managers/SessionManager';
 import { matchManager } from './managers/MatchManager';
 import { GamePhaseScheduler } from './services/GamePhaseScheduler';
+import { initializeRoomSocketHandlers } from './socket/RoomSocketHandler';
 import { HealthCheckResponse } from './types';
 
 // ============================================
@@ -176,6 +177,9 @@ function initializeSocketIO(httpServer: ReturnType<typeof createServer>): Socket
     maxHttpBufferSize: 1e6, // 1MB
   });
 
+  // Initialize room socket handlers (creation, joining, leaving, lobby management)
+  initializeRoomSocketHandlers(socketServer);
+
   socketServer.on('connection', (socket) => {
     logger.debug('Socket connected', { socketId: socket.id, transport: socket.conn.transport.name });
 
@@ -197,7 +201,18 @@ function initializeSocketIO(httpServer: ReturnType<typeof createServer>): Socket
 // SERVER INITIALIZATION
 // ============================================
 
-async function initializeServer(): Promise<void> {
+function getRuntimeConfig() {
+  return {
+    port: parseInt(process.env.PORT || String(config.port), 10),
+    host: process.env.HOST || config.host,
+    nodeEnv: process.env.NODE_ENV || config.nodeEnv,
+    corsOrigin: process.env.CORS_ORIGIN || config.corsOrigin,
+    maxRooms: config.maxRooms,
+    maxPlayersPerRoom: config.maxPlayersPerRoom,
+  };
+}
+
+async function initializeServer(portOverride?: number): Promise<void> {
   // Validate configuration
   try {
     validateConfig();
@@ -206,13 +221,16 @@ async function initializeServer(): Promise<void> {
     throw error;
   }
 
+  const runtimeConfig = getRuntimeConfig();
+  const port = portOverride ?? runtimeConfig.port;
+
   logger.info('Configuration validated', {
-    port: config.port,
-    host: config.host,
-    nodeEnv: config.nodeEnv,
-    corsOrigin: config.corsOrigin,
-    maxRooms: config.maxRooms,
-    maxPlayersPerRoom: config.maxPlayersPerRoom,
+    port,
+    host: runtimeConfig.host,
+    nodeEnv: runtimeConfig.nodeEnv,
+    corsOrigin: runtimeConfig.corsOrigin,
+    maxRooms: runtimeConfig.maxRooms,
+    maxPlayersPerRoom: runtimeConfig.maxPlayersPerRoom,
   });
 
   // Create HTTP server
@@ -233,13 +251,13 @@ async function initializeServer(): Promise<void> {
 
   // Start HTTP server
   await new Promise<void>((resolve, reject) => {
-    httpServer!.listen(config.port, config.host, (error?: Error) => {
+    httpServer!.listen(port, runtimeConfig.host, (error?: Error) => {
       if (error) {
         logger.error('Failed to start HTTP server', { error: error.message });
         reject(error);
         return;
       }
-      logger.info('HTTP server started', { port: config.port, host: config.host });
+      logger.info('HTTP server started', { port, host: runtimeConfig.host });
       resolve();
     });
   });
@@ -247,7 +265,7 @@ async function initializeServer(): Promise<void> {
   // Handle server errors
   httpServer.on('error', (error: NodeJS.ErrnoException) => {
     if (error.code === 'EADDRINUSE') {
-      logger.error('Port already in use', { port: config.port });
+      logger.error('Port already in use', { port });
     } else {
       logger.error('HTTP server error', { error: error.message });
     }
@@ -270,6 +288,21 @@ async function shutdown(signal: string): Promise<void> {
   logger.info('Shutdown initiated', { signal });
 
   try {
+    // Close all Socket.IO connections first (this stops new connections and closes existing)
+    if (io) {
+      // Disconnect all sockets gracefully
+      io.sockets.sockets.forEach((socket) => {
+        socket.disconnect(true);
+      });
+      // Wait for all sockets to disconnect
+      await new Promise<void>((resolve) => {
+        io!.close(() => {
+          logger.info('Socket.IO server closed');
+          resolve();
+        });
+      });
+    }
+
     // Stop accepting new connections
     if (httpServer) {
       await new Promise<void>((resolve) => {
@@ -282,12 +315,6 @@ async function shutdown(signal: string): Promise<void> {
           resolve();
         });
       });
-    }
-
-    // Close all Socket.IO connections
-    if (io) {
-      io.close();
-      logger.info('Socket.IO server closed');
     }
 
     // Shutdown phase scheduler (clears all timers)

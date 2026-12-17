@@ -711,3 +711,66 @@ npm test --workspace=apps/server -- --runInBand   # ✅ 8 tests pass (5 existing
 3. Client-side GameplayScreen integration
 4. Moderator narration integration
 5. Voice permission changes per phase
+
+---
+
+## Current Session Focus: Complete Multiplayer Room Functionality ✅ COMPLETE
+
+### Completed Tasks (Room Socket Implementation):
+1. ✅ **Fixed network DTO serialization** - Updated `RoomSocketHandler.ts` to use explicit `PublicRoomDTO`, `PublicPlayerDTO`, `RoomPlayerDTO` types with array-based players instead of Maps. All private fields (sessionToken, role, faction, executionerTarget, voteTarget, nightAction) properly excluded from network payloads.
+
+2. ✅ **Fixed room event broadcasting** - Replaced unreliable RoomManager event listeners with direct event emission in socket handlers:
+   - `room:join` now emits `room:player-joined` to other clients via `io.to(room.id)`
+   - `room:leave` now emits `room:player-left` and `room:host-changed` directly
+   - `room:join` and `room:leave` broadcast `room:updated` via `broadcastLobbyState`
+   - Removed duplicate RoomManager event listeners that caused double notifications
+
+3. ✅ **Fixed session authorization** - All handlers use `getAuthenticatedSession()` and `getPlayerRoom()` to derive player identity from server-side session state. Never trust client-provided player IDs or host permissions.
+
+4. ✅ **Fixed integration tests** - Resolved all 23 room socket test failures:
+   - Fixed race conditions by registering event listeners BEFORE emitting requests
+   - Updated test assertions to use array methods (`.length`, `.find()`) instead of Map methods (`.size`, `.get()`)
+   - Fixed `beforeEach` race conditions for `room:player-joined` and `room:updated` events
+   - Captured initial room state in `beforeEach` for tests needing baseline data
+   - Removed problematic top-level `beforeEach` that deleted rooms mid-test
+   - Rewrote Session Preservation tests to verify via Socket.IO events instead of RoomManager
+
+5. ✅ **Updated mobile socketService** - Updated `apps/mobile/src/services/socketService.ts` to handle new DTO types (`PublicRoomDTO`, `PublicPlayerDTO`, `RoomPlayerDTO`) instead of internal `Room`/`RoomPlayer` types with Maps.
+
+6. ✅ **Updated shared types** - Changed `game:rematch` event in `ServerToClientEvents` to use `PublicRoomDTO` instead of `Room`.
+
+7. ✅ **Fixed RoomManager event types** - Updated `RoomManagerEvents` to use `ConnectedPlayer` for `room:player-joined` event.
+
+### Results:
+- **All 31 server tests passing** (8 health/scheduler + 23 room socket)
+- **All 45 game-engine tests passing**
+- **Full workspace TypeScript: 0 errors**
+- **All builds successful**: shared, game-engine, server, mobile
+- **Mobile TypeScript: 0 errors**
+
+### Files Created:
+- None (only modifications to existing files)
+
+### Files Modified:
+- `apps/server/src/socket/RoomSocketHandler.ts` - Complete rewrite of event broadcasting logic
+- `apps/server/src/managers/RoomManager.ts` - Updated event types, `leaveRoom` returns room existence
+- `apps/server/src/__tests__/roomSocket.test.ts` - Fixed all 23 test failures, race conditions, type annotations
+- `packages/shared/src/types.ts` - Updated `game:rematch` event to use `PublicRoomDTO`
+- `apps/mobile/src/services/socketService.ts` - Updated to use DTO types for all room events
+
+### Validation Commands Run:
+```bash
+npm run build --workspace=packages/shared         # ✅ Success
+npm run build --workspace=packages/game-engine    # ✅ Success
+npm run build --workspace=apps/server             # ✅ Success
+npx tsc --noEmit                                  # ✅ 0 errors
+npx tsc --noEmit -p apps/mobile/tsconfig.json     # ✅ 0 errors
+npm test --workspace=packages/game-engine         # ✅ 45 tests pass
+npm test --workspace=apps/server -- --runInBand   # ✅ 31 tests pass
+```
+
+### Remaining Tasks:
+1. Gameplay socket handlers (night actions, voting)
+2. Client-side GameplayScreen integration
+3. Moderator narration integration
+4. Voice permission changes per phase

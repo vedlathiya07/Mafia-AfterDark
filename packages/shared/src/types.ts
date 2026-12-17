@@ -280,18 +280,84 @@ export interface MissionReward {
 }
 
 // ============================================
+// NETWORK DTOs (JSON-serializable, no Maps)
+// ============================================
+
+/**
+ * Sanitized public player data for network transmission
+ * Uses array instead of Map, omits private fields (role, faction, executionerTarget, voteTarget, nightAction)
+ */
+export interface PublicPlayerDTO {
+  id: string;
+  socketId: string;
+  nickname: string;
+  avatar?: string;
+  initials: string;
+  isHost: boolean;
+  isReady: boolean;
+  isConnected: boolean;
+  joinedAt: number;
+  alive: boolean;
+  isMuted: boolean;
+  isSpeaking: boolean;
+  spectatorInfo: SpectatorLevel;
+}
+
+/**
+ * Sanitized public room data for network transmission
+ * Uses array of PublicPlayerDTO instead of Map, omits server-only fields
+ */
+export interface PublicRoomDTO {
+  id: string;
+  code: string;
+  name?: string;
+  hostId: string;
+  settings: RoomSettings;
+  players: PublicPlayerDTO[];
+  state: RoomState;
+  createdAt: number;
+  startedAt?: number;
+  endedAt?: number;
+}
+
+/**
+ * Room player data for lobby events (includes role/faction for host/game start)
+ * Still JSON-serializable (array-based)
+ */
+export interface RoomPlayerDTO {
+  id: string;
+  socketId: string;
+  nickname: string;
+  avatar?: string;
+  initials: string;
+  isHost: boolean;
+  isReady: boolean;
+  isConnected: boolean;
+  joinedAt: number;
+  alive: boolean;
+  isMuted: boolean;
+  isSpeaking: boolean;
+  spectatorInfo: SpectatorLevel;
+  role?: RoleId;
+  faction?: Faction;
+  voteTarget?: string;
+  nightAction?: NightAction;
+  executionerTarget?: string;
+}
+
+// ============================================
 // NETWORK TYPES
 // ============================================
 
 export interface ServerToClientEvents {
-  // Room events
-  'room:created': (data: { room: Room }) => void;
-  'room:joined': (data: { room: Room; player: RoomPlayer }) => void;
+  // Room events - use DTOs for JSON serialization
+  'room:created': (data: { room: PublicRoomDTO; player: PublicPlayerDTO }) => void;
+  'room:joined': (data: { room: PublicRoomDTO; player: PublicPlayerDTO }) => void;
   'room:left': (data: { playerId: string }) => void;
-  'room:updated': (data: { room: Partial<Room> }) => void;
-  'room:player-joined': (data: { player: RoomPlayer }) => void;
+  'room:updated': (data: { room: Partial<PublicRoomDTO> }) => void;
+  'room:player-joined': (data: { player: RoomPlayerDTO }) => void;
   'room:player-left': (data: { playerId: string }) => void;
-  'room:player-updated': (data: { player: Partial<RoomPlayer> & { id: string } }) => void;
+  'room:player-updated': (data: { player: Partial<RoomPlayerDTO> & { id: string } }) => void;
   'room:host-changed': (data: { newHostId: string }) => void;
   'room:error': (data: { code: string; message: string }) => void;
   'room:closed': () => void;
@@ -308,7 +374,7 @@ export interface ServerToClientEvents {
   'game:elimination': (data: { playerId: string; role: RoleId; faction: Faction; votes: number }) => void;
   'game:win': (data: { winningFaction: Faction; personalVictories: PersonalVictory[]; finalState: GameState }) => void;
   'game:draw': (data: { reason: string }) => void;
-  'game:rematch': (data: { room: Room }) => void;
+  'game:rematch': (data: { room: PublicRoomDTO }) => void;
 
   // Voice events
   'voice:user-joined': (data: { userId: string; stream: any }) => void;
