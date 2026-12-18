@@ -16,6 +16,7 @@ import { Box, Text, Input, Button, Icon, Dropdown, Switch, Card } from '../compo
 import { Theme, AnimationPresets, Easings } from '../theme';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { socketService } from '../services/socketService';
+import { useProfileStore } from '../store/profileStore';
 import { RoomSettings, GameMode } from '@mafia-after-dark/shared';
 
 const GAME_MODES: { value: GameMode; label: string; description: string; complexity: string }[] = [
@@ -53,7 +54,21 @@ export function CreateRoomScreen(): React.ReactElement {
   useEffect(() => {
     formOpacity.value = withTiming(1, { duration: 600, easing: Easings.smoothOut });
     formTranslateY.value = withSpring(0, { damping: 18, stiffness: 150 });
-  }, []);
+
+    const unsubCreated = socketService.on('room:created', ({ room }) => {
+      setCreating(false);
+      navigation.navigate('Lobby', { roomCode: room.code });
+    });
+
+    const unsubError = socketService.on('room:error', () => {
+      setCreating(false);
+    });
+
+    return () => {
+      unsubCreated();
+      unsubError();
+    };
+  }, [navigation]);
 
   const handleCreate = async () => {
     Keyboard.dismiss();
@@ -85,10 +100,10 @@ export function CreateRoomScreen(): React.ReactElement {
     };
 
     try {
-      // Generate nickname from profile or use default
-      const nickname = `Host_${Math.random().toString(36).substr(2, 6)}`;
-      socketService.createRoom(settings, nickname);
-      // Navigation handled by socket event
+      await socketService.connect();
+      const profile = useProfileStore.getState().profile;
+      const nickname = profile?.nickname || `Host_${Math.random().toString(36).slice(2, 6)}`;
+      socketService.createRoom(settings, nickname, profile?.avatar);
     } catch (error) {
       console.error('Failed to create room:', error);
       setCreating(false);

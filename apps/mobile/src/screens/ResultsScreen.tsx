@@ -24,6 +24,7 @@ import {
   Avatar,
   RoleCard,
 } from '../components';
+import { NoirScene } from '../artwork';
 import { Theme, AnimationPresets, Easings } from '../theme';
 import { useGameStore } from '../store/gameStore';
 import { useProfileStore } from '../store/profileStore';
@@ -257,44 +258,19 @@ export function ResultsScreen(): React.ReactElement {
 
   return (
     <View style={styles.container}>
-      {/* Animated atmospheric background */}
+      {/* Atmospheric faction scene */}
       <Animated.View style={[animatedBackgroundStyle, styles.backgroundOverlay]}>
-        <Box style={StyleSheet.absoluteFillObject}>
-          {winningFaction === 'town' && (
-            <>
-              <Icon name="weather-sunny" size="xxl" color="faction-town-primary" style={{ opacity: 0.15, position: 'absolute', top: 80, right: 40 }} />
-              <Icon name="city" size="xxl" color="faction-town-primary" style={{ opacity: 0.1, position: 'absolute', bottom: 100, left: 20 }} />
-            </>
-          )}
-          {winningFaction === 'mafia' && (
-            <>
-              <Icon name="weather-night" size="xxl" color="faction-mafia-primary" style={{ opacity: 0.15, position: 'absolute', top: 80, right: 40 }} />
-              <Icon name="city" size="xxl" color="faction-mafia-primary" style={{ opacity: 0.1, position: 'absolute', bottom: 100, left: 20 }} />
-            </>
-          )}
-          {winningFaction === 'neutral' && (
-            <>
-              <Icon name="skull" size="xxl" color="faction-neutral-primary" style={{ opacity: 0.15, position: 'absolute', top: 80, right: 40 }} />
-              <Icon name="city" size="xxl" color="faction-neutral-primary" style={{ opacity: 0.1, position: 'absolute', bottom: 100, left: 20 }} />
-            </>
-          )}
-          {!winningFaction && (
-            <>
-              <Icon name="balance" size="xxl" color="brandPrimary" style={{ opacity: 0.15, position: 'absolute', top: 80, right: 40 }} />
-              <Icon name="city" size="xxl" color="brandPrimary" style={{ opacity: 0.1, position: 'absolute', bottom: 100, left: 20 }} />
-            </>
-          )}
-        </Box>
-
-        {/* Gold decorative line */}
-        <Animated.View
-          style={[
-            styles.goldLine,
-            {
-              opacity: backgroundOpacity.value,
-              width: backgroundOpacity.value > 0.5 ? 200 : 0,
-            },
-          ]}
+        <NoirScene
+          variant={
+            winningFaction === 'town'
+              ? 'town-victory'
+              : winningFaction === 'mafia'
+              ? 'mafia-victory'
+              : winningFaction === 'neutral'
+              ? 'assassin-victory'
+              : 'draw'
+          }
+          height={190}
         />
 
         {/* Main content */}

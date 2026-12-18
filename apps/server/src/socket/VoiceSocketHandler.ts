@@ -162,6 +162,11 @@ export function initializeVoiceSocketHandlers(io: SocketIOServer): void {
       const ctx = resolveContext();
       if (!ctx || !payload?.toId) return;
 
+      const match = matchManager.getMatchByRoomId(ctx.room.id);
+      if (!isVoiceTransmitAllowed(ctx.room, match, ctx.session.playerId)) {
+        return;
+      }
+
       const targetPlayer = ctx.room.players.get(payload.toId);
       if (!targetPlayer || !targetPlayer.socketId) return;
 

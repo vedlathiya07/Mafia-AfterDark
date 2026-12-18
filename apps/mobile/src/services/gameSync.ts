@@ -153,6 +153,10 @@ export function initGameSync(): () => void {
         audioService.playSfx(sfx).catch(() => {});
       }
       moderatorService.announcePhase(phase).catch(() => {});
+      voiceService.enforceMediaPermissions(phase, {
+        alive: store.alive,
+        faction: store.myFaction || undefined,
+      });
     }),
 
     socketService.on('game:role-reveal', ({ role, faction }) => {

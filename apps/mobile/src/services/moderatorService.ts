@@ -3,7 +3,7 @@
  * Text-to-speech narration for game phases and events
  */
 
-import { EventEmitter } from 'events';
+import { EventEmitter } from './SimpleEventEmitter';
 import { NativeModules } from 'react-native';
 import { audioService, SOUND_KEYS } from './audioService';
 import { useProfileStore } from '../store/profileStore';

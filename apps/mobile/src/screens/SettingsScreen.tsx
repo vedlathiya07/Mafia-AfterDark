@@ -13,13 +13,32 @@ import Animated, {
   withDelay,
   Easing,
 } from 'react-native-reanimated';
-import { Box, Text, Button, Icon, Card, Slider } from '../components/primitives';
+import { Box, Text, Button, Icon, Card, Slider, Input } from '../components/primitives';
 import { Theme, AnimationPresets, Easings } from '../theme';
 import { useProfileStore } from '../store/profileStore';
 import { audioService, SOUND_KEYS } from '../services/audioService';
+import { changeAppLanguage } from '../localization';
+import { moderatorService } from '../services/moderatorService';
+import { socketService } from '../services/socketService';
+import { SupportedLanguage } from '@mafia-after-dark/shared';
 
 export function SettingsScreen(): React.ReactElement {
-  const { audioSettings, updateAudioSettings } = useProfileStore();
+  const { audioSettings, updateAudioSettings, profile, updateLanguage } = useProfileStore();
+  const [serverUrlInput, setServerUrlInput] = React.useState(socketService.getServerUrl());
+  const currentLanguage = profile?.language || 'en';
+
+  const handleLanguageChange = (code: SupportedLanguage) => {
+    updateLanguage(code);
+    changeAppLanguage(code).catch(() => {});
+    moderatorService.setLanguage(code);
+  };
+
+  const handleSaveServerUrl = () => {
+    const trimmed = serverUrlInput.trim();
+    if (trimmed) {
+      socketService.setServerUrl(trimmed);
+    }
+  };
 
   const bgOpacity = useSharedValue(0);
   const sectionsOpacity = useSharedValue(0);
@@ -350,10 +369,14 @@ export function SettingsScreen(): React.ReactElement {
                 description="Default"
                 trailing={
                   <Box style={{ flexDirection: 'row', alignItems: 'center', gap: Theme.spacing.sm }}>
-                    <Icon name="check" size="md" color="brandPrimary" />
+                    {currentLanguage === 'en' ? (
+                      <Icon name="check" size="md" color="brandPrimary" />
+                    ) : (
+                      <Icon name="chevron-right" size="sm" color="textMuted" />
+                    )}
                   </Box>
                 }
-                onPress={() => {}}
+                onPress={() => handleLanguageChange('en')}
               />
 
               <SettingItem
@@ -361,10 +384,14 @@ export function SettingsScreen(): React.ReactElement {
                 description="हिंदी"
                 trailing={
                   <Box style={{ flexDirection: 'row', alignItems: 'center', gap: Theme.spacing.sm }}>
-                    <Icon name="chevron-right" size="sm" color="textMuted" />
+                    {currentLanguage === 'hi' ? (
+                      <Icon name="check" size="md" color="brandPrimary" />
+                    ) : (
+                      <Icon name="chevron-right" size="sm" color="textMuted" />
+                    )}
                   </Box>
                 }
-                onPress={() => {}}
+                onPress={() => handleLanguageChange('hi')}
               />
 
               <SettingItem
@@ -372,11 +399,35 @@ export function SettingsScreen(): React.ReactElement {
                 description="ગુજરાતી"
                 trailing={
                   <Box style={{ flexDirection: 'row', alignItems: 'center', gap: Theme.spacing.sm }}>
-                    <Icon name="chevron-right" size="sm" color="textMuted" />
+                    {currentLanguage === 'gu' ? (
+                      <Icon name="check" size="md" color="brandPrimary" />
+                    ) : (
+                      <Icon name="chevron-right" size="sm" color="textMuted" />
+                    )}
                   </Box>
                 }
-                onPress={() => {}}
+                onPress={() => handleLanguageChange('gu')}
               />
+            </Box>
+          </Animated.View>
+
+          {/* Connection Settings */}
+          <Animated.View style={animatedSectionsStyle}>
+            <Box style={styles.sectionCard}>
+              <Text variant="sectionHeading" style={{ color: Theme.semanticColors.textPrimary, marginBottom: Theme.spacing.md }}>
+                Server Connection
+              </Text>
+              <Input
+                label="Server URL"
+                placeholder="http://192.168.1.x:3000"
+                value={serverUrlInput}
+                onChangeText={setServerUrlInput}
+                autoCapitalize="none"
+                autoCorrect={false}
+              />
+              <Box style={{ marginTop: Theme.spacing.md }}>
+                <Button variant="secondary" size="sm" label="Save Server URL" onPress={handleSaveServerUrl} />
+              </Box>
             </Box>
           </Animated.View>
 

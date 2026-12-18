@@ -1,78 +1,57 @@
 /**
  * Mafia: After Dark - Splash Screen
- * Cinematic brand introduction
+ * Short, restrained editorial introduction with zero artificial delay
  */
 
 import React, { useEffect, useRef } from 'react';
-import { View, StatusBar } from 'react-native';
+import { View, StatusBar, Pressable, StyleSheet } from 'react-native';
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
   withTiming,
   withDelay,
-  withSpring,
-  withSequence,
-  Easing,
-  runOnJS,
 } from 'react-native-reanimated';
-import { Box, Text, Icon } from '../components/primitives';
-import { Theme, AnimationPresets, Duration, Easings } from '../theme';
-import { useProfileStore } from '../store/profileStore';
 import { useNavigation } from '@react-navigation/native';
+import { useTranslation } from 'react-i18next';
+import { Box, Text } from '../components/primitives';
+import { Theme, Easings } from '../theme';
+import { useProfileStore } from '../store/profileStore';
+import { SessionStorage } from '../storage/MMKVStorage';
+import { socketService } from '../services/socketService';
 
 export function SplashScreen(): React.ReactElement {
   const navigation = useNavigation();
+  const { t } = useTranslation();
   const { initialized } = useProfileStore();
+  const navigatedRef = useRef(false);
 
-  const logoScale = useSharedValue(0.5);
-  const logoOpacity = useSharedValue(0);
-  const taglineOpacity = useSharedValue(0);
-  const taglineTranslateY = useSharedValue(30);
-  const goldLineWidth = useSharedValue(0);
-  const goldLineOpacity = useSharedValue(0);
-  const bgOpacity = useSharedValue(0);
+  const titleOpacity = useSharedValue(0);
+  const lineWidth = useSharedValue(0);
+  const subtitleOpacity = useSharedValue(0);
 
-  const animatedLogoStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: logoScale.value }],
-    opacity: logoOpacity.value,
+  const animatedTitleStyle = useAnimatedStyle(() => ({
+    opacity: titleOpacity.value,
   }));
 
-  const animatedTaglineStyle = useAnimatedStyle(() => ({
-    transform: [{ translateY: taglineTranslateY.value }],
-    opacity: taglineOpacity.value,
+  const animatedLineStyle = useAnimatedStyle(() => ({
+    width: lineWidth.value,
   }));
 
-  const animatedGoldLineStyle = useAnimatedStyle(() => ({
-    width: goldLineWidth.value,
-    opacity: goldLineOpacity.value,
+  const animatedSubtitleStyle = useAnimatedStyle(() => ({
+    opacity: subtitleOpacity.value,
   }));
 
-  const animatedBgStyle = useAnimatedStyle(() => ({
-    opacity: bgOpacity.value,
-  }));
+  const navigateNext = () => {
+    if (navigatedRef.current) return;
+    navigatedRef.current = true;
 
-  useEffect(() => {
-    // Start animation sequence
-    bgOpacity.value = withTiming(1, { duration: 400, easing: Easings.smoothOut });
+    const session = SessionStorage.getSession();
+    if (initialized && session && SessionStorage.isSessionValid()) {
+      socketService.connect().catch(() => {});
+      navigation.navigate('Home');
+      return;
+    }
 
-    logoScale.value = withDelay(200, withSpring(1, { damping: 12, stiffness: 150 }));
-    logoOpacity.value = withDelay(200, withTiming(1, { duration: 500, easing: Easings.smoothOut }));
-
-    taglineTranslateY.value = withDelay(600, withSpring(0, { damping: 15, stiffness: 150 }));
-    taglineOpacity.value = withDelay(600, withTiming(1, { duration: 500, easing: Easings.smoothOut }));
-
-    goldLineWidth.value = withDelay(800, withTiming(120, { duration: 600, easing: Easings.smoothOut }));
-    goldLineOpacity.value = withDelay(800, withTiming(1, { duration: 400, easing: Easings.smoothOut }));
-
-    // Navigate after animation
-    const timer = setTimeout(() => {
-      runOnJS(navigateToNext)();
-    }, 2500);
-
-    return () => clearTimeout(timer);
-  }, []);
-
-  const navigateToNext = () => {
     if (initialized) {
       navigation.navigate('Home');
     } else {
@@ -80,77 +59,59 @@ export function SplashScreen(): React.ReactElement {
     }
   };
 
+  useEffect(() => {
+    titleOpacity.value = withTiming(1, { duration: 420, easing: Easings.smoothOut });
+    lineWidth.value = withDelay(160, withTiming(96, { duration: 450, easing: Easings.cinematic }));
+    subtitleOpacity.value = withDelay(260, withTiming(1, { duration: 400, easing: Easings.smoothOut }));
+
+    const timer = setTimeout(navigateNext, 1100);
+    return () => clearTimeout(timer);
+  }, []);
+
   return (
-    <View style={{ flex: 1, backgroundColor: Theme.semanticColors.background }}>
-      <StatusBar barStyle="light-content" backgroundColor={Theme.semanticColors.background} />
+    <Pressable style={styles.container} onPress={navigateNext} accessibilityRole="button" accessibilityLabel="Skip intro">
+      <StatusBar barStyle="light-content" backgroundColor={Theme.semanticColors.background} translucent />
+      <Box style={styles.center}>
+        <Animated.View style={animatedTitleStyle}>
+          <Text variant="brandTitle" style={styles.wordmark}>
+            {t('app.name')}
+          </Text>
+        </Animated.View>
 
-      <Animated.View style={animatedBgStyle}>
-        {/* Atmospheric background */}
-        <Box style={{ ...StyleSheet.absoluteFillObject }}>
-          <Icon name="weather-night" size="xxl" color="faction-mafia-primary" style={{ opacity: 0.1, position: 'absolute', top: 60, right: 40 }} />
-          <Icon name="city" size="xxl" color="faction-town-primary" style={{ opacity: 0.08, position: 'absolute', bottom: 100, left: 20 }} />
-        </Box>
+        <Animated.View style={[styles.hairline, animatedLineStyle]} />
 
-        <Box style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: Theme.spacing.xl }}>
-          {/* Logo */}
-          <Animated.View style={animatedLogoStyle}>
-            <Box
-              w={100}
-              h={100}
-              rounded="round"
-              bg="surfaceElevated"
-              align="center"
-              justify="center"
-              style={{
-                shadowColor: Theme.semanticColors.brandPrimary,
-                shadowOffset: { width: 0, height: 0 },
-                shadowOpacity: 0.4,
-                shadowRadius: 30,
-                elevation: 15,
-              }}
-            >
-              <Icon name="mask" size="xxl" color="brandPrimary" />
-            </Box>
-          </Animated.View>
-
-          {/* Title */}
-          <Animated.View style={animatedTaglineStyle}>
-            <Box style={{ marginTop: Theme.spacing.lg, alignItems: 'center' }}>
-              <Text variant="brandTitle" style={{ color: Theme.semanticColors.textPrimary }}>
-                Mafia: After Dark
-              </Text>
-              <Animated.View style={animatedGoldLineStyle}>
-                <Box
-                  h={2}
-                  rounded="round"
-                  bg="brandPrimary"
-                  style={{ marginTop: Theme.spacing.md }}
-                />
-              </Animated.View>
-              <Text
-                variant="cinematicSubtext"
-                style={{
-                  color: Theme.semanticColors.brandPrimary,
-                  marginTop: Theme.spacing.md,
-                  letterSpacing: Theme.letterSpacing.widest,
-                }}
-              >
-                Trust no one. Survive the night.
-              </Text>
-            </Box>
-          </Animated.View>
-
-          {/* Version */}
-          <Box style={{ position: 'absolute', bottom: Theme.spacing.xxl, alignItems: 'center' }}>
-            <Text variant="labelXSmall" style={{ color: Theme.semanticColors.textMuted }}>
-              Version 1.0.0
-            </Text>
-          </Box>
-        </Box>
-      </Animated.View>
-    </View>
+        <Animated.View style={animatedSubtitleStyle}>
+          <Text variant="cinematicSubtext" style={styles.tagline}>
+            {t('app.tagline')}
+          </Text>
+        </Animated.View>
+      </Box>
+    </Pressable>
   );
 }
 
-// Import StyleSheet for absoluteFillObject
-import { StyleSheet } from 'react-native';
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: Theme.semanticColors.background,
+  },
+  center: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: Theme.spacing.xxl,
+  },
+  wordmark: {
+    color: Theme.semanticColors.textPrimary,
+    textAlign: 'center',
+  },
+  hairline: {
+    height: 1,
+    backgroundColor: Theme.semanticColors.brandPrimary,
+    marginVertical: Theme.spacing.lg,
+  },
+  tagline: {
+    color: Theme.semanticColors.textTertiary,
+    textAlign: 'center',
+  },
+});

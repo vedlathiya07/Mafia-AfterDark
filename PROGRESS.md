@@ -808,6 +808,37 @@ npm test --workspace=apps/server -- --runInBand   # ✅ 31 tests pass
 
 ---
 
+## Current Session Focus: Combined Phase 2 — Editorial Noir Design, Artwork, Gameplay Polish & Self-Contained QA APK ✅ COMPLETE
+
+### Completed Tasks:
+1. ✅ **Typography & Design System (`DESIGN_SYSTEM.md`)**:
+   - Bundled verified OFL-1.1 TrueType fonts locally in `apps/mobile/android/app/src/main/assets/fonts/`: `CormorantGaramond-Regular.ttf`, `Inter-Regular.ttf`, `NotoSansDevanagari-Regular.ttf`, `NotoSansGujarati-Regular.ttf`.
+   - Updated `apps/mobile/src/theme/typography.ts` to use the bundled font families and documented all tokens and third-party licenses in `DESIGN_SYSTEM.md`.
+
+2. ✅ **Original Noir Artwork (`apps/mobile/src/artwork/`)**:
+   - Created `RolePortraits.tsx` with original chiaroscuro vector portraits for all 11 finalized roles (`citizen`, `police`, `doctor`, `mayor`, `vigilante`, `spy`, `mafia`, `jester`, `assassin`, `survivor`, `executioner`).
+   - Created `AtmosphericScenes.tsx` with original noir vector scenes (`city-skyline`, `night`, `morning`, `town-victory`, `mafia-victory`, `assassin-victory`, `draw`).
+
+3. ✅ **Screen Redesigns & Functional Polish**:
+   - Redesigned `SplashScreen.tsx` (short skippable typographic intro, removed random decorative icons and artificial 2.5s delay).
+   - Redesigned `HomeScreen.tsx` with full-width `NoirScene` skyline, clear editorial hierarchy, `Create Room`, `Join Room`, and `Resume Match` when a session exists.
+   - Rebuilt `OnboardingScreen.tsx` (replaced emoji avatars with `MaterialCommunityIcons` sigils, wired EN/HI/GU localization, added Skip).
+   - Rebuilt `JoinRoomScreen.tsx` and fixed `CreateRoomScreen.tsx` & `RoleConfigurationScreen.tsx` navigation, socket listeners, and profile nickname usage.
+   - Added `react-native-qrcode-svg` QR invite modal to `LobbyScreen.tsx` and fixed minimum player start threshold.
+   - Integrated `RolePortrait` in `RoleRevealScreen.tsx` & `RoleLibraryScreen.tsx`, `NoirScene` in `ResultsScreen.tsx`, and wired EN/HI/GU language switching + Server URL configuration in `SettingsScreen.tsx`.
+
+4. ✅ **Remaining Gameplay & Media-Level Voice Enforcement**:
+   - Implemented deterministic `rollRandomEvent`, `assignSecretMissions`, and `evaluateSecretMissions` in `packages/game-engine/src/eventsAndMissions.ts`, wired into `apps/server/src/managers/MatchManager.ts`.
+   - Implemented `voiceService.enforceMediaPermissions()` to disable/enable WebRTC local audio tracks and `RTCPeerConnection` senders/receivers per phase, plus server-side signaling gating in `VoiceSocketHandler.ts`.
+   - Replaced Node `'events'` imports in mobile services with Metro-compatible `SimpleEventEmitter.ts`.
+
+5. ✅ **Tests & Self-Contained QA APK**:
+   - Added `packages/game-engine/src/__tests__/eventsAndMissions.test.ts` and media-level voice permission tests in `apps/mobile/src/__tests__/gameSync.test.ts` (83 total tests passing: 47 game-engine, 33 server, 3 mobile).
+   - Configured `qa` buildType in `apps/mobile/android/app/build.gradle` with `hermesCommand` and `@react-native/metro-config@0.74.87`.
+   - Built & verified self-contained `apps/mobile/android/app/build/outputs/apk/qa/app-qa.apk` (23,335,332 bytes, includes `assets/index.android.bundle`, bundled fonts, and `arm64-v8a` native libs).
+
+---
+
 ## Current Session Focus: Complete Multiplayer Gameplay Implementation ✅ COMPLETE
 
 ### Completed Tasks (Gameplay Socket Implementation):
@@ -916,3 +947,34 @@ npm test --workspace=apps/server -- --runInBand   # ✅ 31 tests pass
 4. ✅ **Generated & Verified Development APK**:
    - `.\gradlew.bat assembleDebug` succeeded (`BUILD SUCCESSFUL`).
    - Verified `apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk` (30,604,943 bytes), `com.mafiaafterdark` v1.0.0, `arm64-v8a` native libraries (`libhermes.so`, `libreanimated.so`, `librnskia.so`, `libjingle_peerconnection_so.so`, `libreactnativemmkv.so`, etc.), and Android Debug signature.
+
+---
+
+## Current Session Focus: Combined Phase 2 — Editorial Noir Design, Artwork, Gameplay Polish & Self-Contained QA APK ✅ COMPLETE
+
+### Completed Tasks:
+1. ✅ **Typography & Design System (`DESIGN_SYSTEM.md`)**:
+   - Bundled verified OFL-1.1 TrueType fonts locally in `apps/mobile/android/app/src/main/assets/fonts/`: `CormorantGaramond-Regular.ttf`, `Inter-Regular.ttf`, `NotoSansDevanagari-Regular.ttf`, `NotoSansGujarati-Regular.ttf`.
+   - Updated `apps/mobile/src/theme/typography.ts` to use the bundled font families and documented all tokens and third-party licenses in `DESIGN_SYSTEM.md`.
+
+2. ✅ **Original Noir Artwork (`apps/mobile/src/artwork/`)**:
+   - Created `RolePortraits.tsx` with original chiaroscuro vector portraits for all 11 finalized roles (`citizen`, `police`, `doctor`, `mayor`, `vigilante`, `spy`, `mafia`, `jester`, `assassin`, `survivor`, `executioner`).
+   - Created `AtmosphericScenes.tsx` with original noir vector scenes (`city-skyline`, `night`, `morning`, `town-victory`, `mafia-victory`, `assassin-victory`, `draw`).
+
+3. ✅ **Screen Redesigns & Functional Polish**:
+   - Redesigned `SplashScreen.tsx` (short skippable typographic intro, removed random decorative icons and artificial 2.5s delay).
+   - Redesigned `HomeScreen.tsx` with full-width `NoirScene` skyline, clear editorial hierarchy, `Create Room`, `Join Room`, and `Resume Match` when a session exists.
+   - Rebuilt `OnboardingScreen.tsx` (replaced emoji avatars with `MaterialCommunityIcons` sigils, wired EN/HI/GU localization, added Skip).
+   - Rebuilt `JoinRoomScreen.tsx` and fixed `CreateRoomScreen.tsx` & `RoleConfigurationScreen.tsx` navigation, socket listeners, and profile nickname usage.
+   - Added `react-native-qrcode-svg` QR invite modal to `LobbyScreen.tsx` and fixed minimum player start threshold.
+   - Integrated `RolePortrait` in `RoleRevealScreen.tsx` & `RoleLibraryScreen.tsx`, `NoirScene` in `ResultsScreen.tsx`, and wired EN/HI/GU language switching + Server URL configuration in `SettingsScreen.tsx`.
+
+4. ✅ **Remaining Gameplay & Media-Level Voice Enforcement**:
+   - Implemented deterministic `rollRandomEvent`, `assignSecretMissions`, and `evaluateSecretMissions` in `packages/game-engine/src/eventsAndMissions.ts`, wired into `apps/server/src/managers/MatchManager.ts`.
+   - Implemented `voiceService.enforceMediaPermissions()` to disable/enable WebRTC local audio tracks and `RTCPeerConnection` senders/receivers per phase, plus server-side signaling gating in `VoiceSocketHandler.ts`.
+   - Replaced Node `'events'` imports in mobile services with Metro-compatible `SimpleEventEmitter.ts`.
+
+5. ✅ **Tests & Self-Contained QA APK**:
+   - Added `packages/game-engine/src/__tests__/eventsAndMissions.test.ts` and media-level voice permission tests in `apps/mobile/src/__tests__/gameSync.test.ts` (83 total tests passing: 47 game-engine, 33 server, 3 mobile).
+   - Configured `qa` buildType in `apps/mobile/android/app/build.gradle` with `hermesCommand` and `@react-native/metro-config@0.74.87`.
+   - Built & verified self-contained `apps/mobile/android/app/build/outputs/apk/qa/app-qa.apk` (23,335,332 bytes, includes `assets/index.android.bundle`, bundled fonts, and `arm64-v8a` native libs).

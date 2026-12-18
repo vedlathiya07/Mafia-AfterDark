@@ -58,6 +58,7 @@ jest.mock('react-native-webrtc', () => ({
 
 import { socketService } from '../services/socketService';
 import { initGameSync, teardownGameSync } from '../services/gameSync';
+import { voiceService } from '../services/voiceService';
 import { useGameStore } from '../store/gameStore';
 import { initLocalization, changeAppLanguage, i18n } from '../localization';
 import { PublicRoomDTO, PublicPlayerDTO } from '@mafia-after-dark/shared';
@@ -175,5 +176,28 @@ describe('Mobile Gameplay State Synchronization', () => {
 
     await changeAppLanguage('gu');
     expect(i18n.t('home.createRoom')).toBe('રૂમ બનાવો');
+  });
+
+  it('enforces phase-specific voice permissions at the media track level', () => {
+    const mockTrack = { enabled: true };
+    (voiceService as any).localStream = {
+      getAudioTracks: () => [mockTrack],
+      getTracks: () => [mockTrack],
+    };
+    voiceService.setMuted(false);
+
+    // Town player cannot transmit during night
+    const townAllowed = voiceService.enforceMediaPermissions('night', { alive: true, faction: 'town' });
+    expect(townAllowed).toBe(false);
+    expect(mockTrack.enabled).toBe(false);
+
+    // Alive Mafia player can transmit during night when unmuted
+    const mafiaAllowed = voiceService.enforceMediaPermissions('night', { alive: true, faction: 'mafia' });
+    expect(mafiaAllowed).toBe(true);
+    expect(mockTrack.enabled).toBe(true);
+
+    // Muted Mafia player still has audio track disabled
+    voiceService.setMuted(true);
+    expect(mockTrack.enabled).toBe(false);
   });
 });

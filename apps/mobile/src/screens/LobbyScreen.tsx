@@ -4,7 +4,8 @@
  */
 
 import React, { useEffect, useRef, useState } from 'react';
-import { View, FlatList, Keyboard, TouchableOpacity, ImageSourcePropType, Share, Alert } from 'react-native';
+import { View, FlatList, Keyboard, TouchableOpacity, ImageSourcePropType, Share, Alert, Modal } from 'react-native';
+import QRCode from 'react-native-qrcode-svg';
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
@@ -45,6 +46,7 @@ export function LobbyScreen(): React.ReactElement {
 
   const [showSettings, setShowSettings] = useState(false);
   const [settingsExpanded, setSettingsExpanded] = useState(false);
+  const [showQrModal, setShowQrModal] = useState(false);
 
   const lobbyOpacity = useSharedValue(0);
   const playersOpacity = useSharedValue(0);
@@ -212,6 +214,13 @@ export function LobbyScreen(): React.ReactElement {
               <Button
                 variant="outline"
                 size="sm"
+                icon={<Icon name="qr-code" size="sm" color="brandPrimary" />}
+                label="QR"
+                onPress={() => setShowQrModal(true)}
+              />
+              <Button
+                variant="outline"
+                size="sm"
                 icon={<Icon name="content-copy" size="sm" color="brandPrimary" />}
                 label="Copy"
                 onPress={handleCopyCode}
@@ -302,9 +311,9 @@ export function LobbyScreen(): React.ReactElement {
                 variant="primary"
                 size="xl"
                 fullWidth
-                label={alivePlayers.length < room.settings.maxPlayers ? `Waiting (${alivePlayers.length}/${room.settings.maxPlayers})` : 'Start Game'}
+                label={alivePlayers.length < 5 ? `Need ${5 - alivePlayers.length} more` : 'Start Game'}
                 onPress={handleStartGame}
-                disabled={alivePlayers.length < 5 || alivePlayers.length < room.settings.maxPlayers}
+                disabled={alivePlayers.length < 5}
                 loading={currentPhase !== 'lobby'}
               />
             ) : (
@@ -328,6 +337,34 @@ export function LobbyScreen(): React.ReactElement {
           )}
         </Box>
       </Animated.View>
+
+      {/* QR Code Invite Modal */}
+      <Modal
+        visible={showQrModal}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowQrModal(false)}
+      >
+        <View style={{ flex: 1, backgroundColor: 'rgba(13, 14, 17, 0.88)', alignItems: 'center', justifyContent: 'center', padding: Theme.spacing.xl }}>
+          <Box style={{ width: '100%', maxWidth: 320, backgroundColor: Theme.semanticColors.surface, borderRadius: Theme.borderRadius.xl, borderWidth: Theme.borderWidth.thin, borderColor: Theme.semanticColors.borderDefault, padding: Theme.spacing.xl, alignItems: 'center', gap: Theme.spacing.lg }}>
+            <Text variant="sectionHeading" style={{ color: Theme.semanticColors.textPrimary }}>
+              Room {roomCode}
+            </Text>
+            <Box style={{ padding: Theme.spacing.md, backgroundColor: Theme.colors.ivory, borderRadius: Theme.borderRadius.md }}>
+              <QRCode
+                value={`mafiaafterdark://join/${roomCode}`}
+                size={180}
+                color={Theme.colors.obsidian}
+                backgroundColor={Theme.colors.ivory}
+              />
+            </Box>
+            <Text variant="labelSmall" style={{ color: Theme.semanticColors.textTertiary, textAlign: 'center' }}>
+              Scan to join this table directly
+            </Text>
+            <Button variant="secondary" size="md" fullWidth label="Close" onPress={() => setShowQrModal(false)} />
+          </Box>
+        </View>
+      </Modal>
     </View>
   );
 }

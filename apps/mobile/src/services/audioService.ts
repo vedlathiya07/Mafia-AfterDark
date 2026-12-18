@@ -3,7 +3,7 @@
  * Sound effects, music, narration, and native Android audio focus management
  */
 
-import { EventEmitter } from 'events';
+import { EventEmitter } from './SimpleEventEmitter';
 import { NativeModules } from 'react-native';
 import { useProfileStore } from '../store/profileStore';
 

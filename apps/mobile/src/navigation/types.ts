@@ -8,7 +8,7 @@ export type RootStackParamList = {
   Onboarding: undefined;
   Home: undefined;
   CreateRoom: undefined;
-  JoinRoom: undefined;
+  JoinRoom: { roomCode?: string } | undefined;
   Lobby: { roomCode: string };
   GameModeSelection: { roomCode?: string; isHost: boolean };
   RoleConfiguration: { roomCode: string };

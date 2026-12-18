@@ -102,8 +102,8 @@ export function RoleConfigurationScreen(): React.ReactElement {
       maxPlayers: playerCount,
       customRoles: roleCounts,
     };
-    // socketService.updateRoomSettings(settings);
-    navigation.navigate('RoleReveal', { roleId: 'citizen', canSkip: true }); // Placeholder
+    socketService.updateRoomSettings(settings);
+    navigation.goBack();
   };
 
   return (

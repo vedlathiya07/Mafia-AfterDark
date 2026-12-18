@@ -15,6 +15,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { Box, Text, Button, Icon, Card, Avatar } from '../components/primitives';
 import { RoleCard } from '../components/game/RoleCard';
+import { RolePortrait } from '../artwork';
 import { Theme, AnimationPresets, Easings } from '../theme';
 import { roleRegistry, ROLES } from '@mafia-after-dark/game-engine';
 import { RoleId, Faction } from '@mafia-after-dark/shared';
@@ -119,12 +120,17 @@ export function RoleLibraryScreen(): React.ReactElement {
         style={styles.roleItem}
         activeOpacity={0.8}
       >
-        <RoleCard
-          role={roleData}
-          variant="library"
-          showFaction={true}
-          showDifficulty={true}
-        />
+        <Box style={{ flexDirection: 'row', alignItems: 'center', gap: Theme.spacing.md }}>
+          <RolePortrait roleId={item.id as RoleId} size={64} />
+          <Box style={{ flex: 1 }}>
+            <RoleCard
+              role={roleData}
+              variant="library"
+              showFaction={true}
+              showDifficulty={true}
+            />
+          </Box>
+        </Box>
       </TouchableOpacity>
     );
   };

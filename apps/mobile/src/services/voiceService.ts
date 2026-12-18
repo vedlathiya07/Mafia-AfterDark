@@ -13,7 +13,7 @@ import {
   registerGlobals,
 } from 'react-native-webrtc';
 import { Platform, PermissionsAndroid } from 'react-native';
-import { EventEmitter } from 'events';
+import { EventEmitter } from './SimpleEventEmitter';
 import { socketService } from './socketService';
 import { VoicePermissions, ClientToServerEvents, ServerToClientEvents } from '@mafia-after-dark/shared';
 
@@ -97,6 +97,7 @@ class VoiceService extends EventEmitter {
   private localStream: MediaStream | null = null;
   private peerConnections: Map<string, RTCPeerConnection> = new Map();
   private muted = true;
+  private transmitAllowed = true;
   private connected = false;
   private roomId: string | null = null;
   private currentPermissions: VoicePermissions = {
@@ -364,10 +365,18 @@ class VoiceService extends EventEmitter {
 
   setMuted(muted: boolean): void {
     this.muted = muted;
+    const effectiveEnabled = this.transmitAllowed && !muted;
     if (this.localStream) {
       this.localStream.getAudioTracks().forEach(track => {
-        track.enabled = !muted;
+        track.enabled = effectiveEnabled;
       });
+    }
+    for (const pc of this.peerConnections.values()) {
+      for (const sender of pc.getSenders?.() || []) {
+        if (sender.track && sender.track.kind === 'audio') {
+          sender.track.enabled = effectiveEnabled;
+        }
+      }
     }
     socketService.setMuted(muted);
     this.emit('muted-changed', { muted });
@@ -401,6 +410,57 @@ class VoiceService extends EventEmitter {
   setPermissions(permissions: VoicePermissions): void {
     this.currentPermissions = permissions;
     this.emit('permissions-changed', { permissions });
+  }
+
+  /**
+   * Enforce voice permissions directly on WebRTC media tracks and peer senders/receivers
+   */
+  enforceMediaPermissions(
+    phase: string,
+    player: { alive: boolean; faction?: string } | null
+  ): boolean {
+    const phaseKeyMap: Record<string, keyof VoicePermissions> = {
+      lobby: 'lobby',
+      'role-assignment': 'roleReveal',
+      'role-reveal': 'roleReveal',
+      night: 'night',
+      dawn: 'morning',
+      morning: 'morning',
+      discussion: 'discussion',
+      voting: 'voting',
+      revoting: 'voting',
+      elimination: 'morning',
+      'win-evaluation': 'morning',
+      results: 'results',
+      rematch: 'results',
+    };
+
+    const mappedKey = phaseKeyMap[phase] || 'roleReveal';
+    const allowed = this.canSpeak(mappedKey, player);
+    this.transmitAllowed = allowed;
+
+    const effectiveEnabled = allowed && !this.muted;
+    if (this.localStream) {
+      this.localStream.getAudioTracks().forEach((track) => {
+        track.enabled = effectiveEnabled;
+      });
+    }
+
+    const silentPhase = mappedKey === 'roleReveal' || mappedKey === 'morning';
+    for (const pc of this.peerConnections.values()) {
+      for (const sender of pc.getSenders?.() || []) {
+        if (sender.track && sender.track.kind === 'audio') {
+          sender.track.enabled = effectiveEnabled;
+        }
+      }
+      for (const receiver of pc.getReceivers?.() || []) {
+        if (receiver.track && receiver.track.kind === 'audio') {
+          receiver.track.enabled = !silentPhase;
+        }
+      }
+    }
+
+    return allowed;
   }
 
   getPermissions(): VoicePermissions {

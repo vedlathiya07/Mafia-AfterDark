@@ -7,91 +7,91 @@ import { Platform } from 'react-native';
 
 // Font families - using system fonts as fallback, custom fonts loaded via expo-font or native
 export const FontFamilies = {
-  // Display/Heading - Cinematic editorial serif
+  // Display/Heading - Cormorant Garamond editorial serif
   display: Platform.select({
-    ios: 'Cinzel',
-    android: 'Cinzel',
+    ios: 'CormorantGaramond-Regular',
+    android: 'CormorantGaramond-Regular',
     default: 'serif',
   }),
   displayBold: Platform.select({
-    ios: 'Cinzel-Bold',
-    android: 'Cinzel-Bold',
+    ios: 'CormorantGaramond-Regular',
+    android: 'CormorantGaramond-Regular',
     default: 'serif',
   }),
   displayMedium: Platform.select({
-    ios: 'Cinzel-Medium',
-    android: 'Cinzel-Medium',
+    ios: 'CormorantGaramond-Regular',
+    android: 'CormorantGaramond-Regular',
     default: 'serif',
   }),
 
-  // UI/Body - Clean professional sans-serif
+  // UI/Body - Inter clean sans-serif
   ui: Platform.select({
-    ios: 'Inter',
-    android: 'Inter',
+    ios: 'Inter-Regular',
+    android: 'Inter-Regular',
     default: 'sans-serif',
   }),
   uiMedium: Platform.select({
-    ios: 'Inter-Medium',
-    android: 'Inter-Medium',
+    ios: 'Inter-Regular',
+    android: 'Inter-Regular',
     default: 'sans-serif-medium',
   }),
   uiSemiBold: Platform.select({
-    ios: 'Inter-SemiBold',
-    android: 'Inter-SemiBold',
+    ios: 'Inter-Regular',
+    android: 'Inter-Regular',
     default: 'sans-serif-medium',
   }),
   uiBold: Platform.select({
-    ios: 'Inter-Bold',
-    android: 'Inter-Bold',
+    ios: 'Inter-Regular',
+    android: 'Inter-Regular',
     default: 'sans-serif-bold',
   }),
 
-  // Monospace for timers, codes, numbers
+  // Monospace / tabular numbers
   mono: Platform.select({
-    ios: 'JetBrainsMono',
-    android: 'JetBrainsMono',
+    ios: 'Inter-Regular',
+    android: 'Inter-Regular',
     default: 'monospace',
   }),
   monoMedium: Platform.select({
-    ios: 'JetBrainsMono-Medium',
-    android: 'JetBrainsMono-Medium',
+    ios: 'Inter-Regular',
+    android: 'Inter-Regular',
     default: 'monospace',
   }),
   monoBold: Platform.select({
-    ios: 'JetBrainsMono-Bold',
-    android: 'JetBrainsMono-Bold',
+    ios: 'Inter-Regular',
+    android: 'Inter-Regular',
     default: 'monospace',
   }),
 
   // Hindi/Gujarati support
   indic: Platform.select({
-    ios: 'NotoSansDevanagari',
-    android: 'NotoSansDevanagari',
+    ios: 'NotoSansDevanagari-Regular',
+    android: 'NotoSansDevanagari-Regular',
     default: 'sans-serif',
   }),
   indicMedium: Platform.select({
-    ios: 'NotoSansDevanagari-Medium',
-    android: 'NotoSansDevanagari-Medium',
+    ios: 'NotoSansDevanagari-Regular',
+    android: 'NotoSansDevanagari-Regular',
     default: 'sans-serif-medium',
   }),
   indicBold: Platform.select({
-    ios: 'NotoSansDevanagari-Bold',
-    android: 'NotoSansDevanagari-Bold',
+    ios: 'NotoSansDevanagari-Regular',
+    android: 'NotoSansDevanagari-Regular',
     default: 'sans-serif-bold',
   }),
   gujarati: Platform.select({
-    ios: 'NotoSansGujarati',
-    android: 'NotoSansGujarati',
+    ios: 'NotoSansGujarati-Regular',
+    android: 'NotoSansGujarati-Regular',
     default: 'sans-serif',
   }),
   gujaratiMedium: Platform.select({
-    ios: 'NotoSansGujarati-Medium',
-    android: 'NotoSansGujarati-Medium',
+    ios: 'NotoSansGujarati-Regular',
+    android: 'NotoSansGujarati-Regular',
     default: 'sans-serif-medium',
   }),
   gujaratiBold: Platform.select({
-    ios: 'NotoSansGujarati-Bold',
-    android: 'NotoSansGujarati-Bold',
+    ios: 'NotoSansGujarati-Regular',
+    android: 'NotoSansGujarati-Regular',
     default: 'sans-serif-bold',
   }),
 } as const;

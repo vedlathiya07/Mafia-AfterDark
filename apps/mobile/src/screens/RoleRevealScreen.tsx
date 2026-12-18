@@ -18,6 +18,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { Box, Text, Button, Icon, Card } from '../components/primitives';
 import { RoleCard } from '../components/game/RoleCard';
+import { RolePortrait } from '../artwork';
 import { Theme, AnimationPresets, Easings, Duration } from '../theme';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import { roleRegistry, ROLES } from '@mafia-after-dark/game-engine';
@@ -86,6 +87,14 @@ export function RoleRevealScreen(): React.ReactElement {
   const objectiveOpacity = useSharedValue(0);
   const particlesProgress = useSharedValue(0);
   const vignetteOpacity = useSharedValue(0);
+
+  const abilityAnimatedStyle = useAnimatedStyle(() => ({
+    opacity: abilityOpacity.value,
+  }));
+
+  const objectiveAnimatedStyle = useAnimatedStyle(() => ({
+    opacity: objectiveOpacity.value,
+  }));
 
   const cardAnimatedStyle = useAnimatedStyle(() => ({
     opacity: cardOpacity.value,
@@ -249,8 +258,9 @@ export function RoleRevealScreen(): React.ReactElement {
 
       {/* Center content */}
       <Box style={styles.contentContainer}>
-        {/* Role Card with 3D animation */}
-        <Animated.View style={cardAnimatedStyle}>
+        {/* Original Noir Portrait + Role Card */}
+        <Animated.View style={[cardAnimatedStyle, { alignItems: 'center', gap: Theme.spacing.md }]}>
+          <RolePortrait roleId={role.id as RoleId} size={156} />
           <RoleCard
             role={roleCardData}
             variant="reveal"
@@ -292,7 +302,7 @@ export function RoleRevealScreen(): React.ReactElement {
         </Animated.View>
 
         {/* Ability reveal */}
-        <Animated.View style={[styles.revealSection, { opacity: abilityOpacity.value }]}>
+        <Animated.View style={[styles.revealSection, abilityAnimatedStyle]}>
           <Box style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: Theme.spacing.sm, marginBottom: Theme.spacing.sm }}>
             <Icon name="sparkles" size="md" color={factionColor} />
             <Text
@@ -315,7 +325,7 @@ export function RoleRevealScreen(): React.ReactElement {
         </Animated.View>
 
         {/* Objective reveal */}
-        <Animated.View style={[styles.revealSection, { opacity: objectiveOpacity.value }]}>
+        <Animated.View style={[styles.revealSection, objectiveAnimatedStyle]}>
           <Box style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: Theme.spacing.sm, marginBottom: Theme.spacing.sm }}>
             <Icon name="target" size="md" color={factionColor} />
             <Text

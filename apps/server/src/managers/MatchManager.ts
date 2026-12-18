@@ -25,6 +25,9 @@ import {
   roleRegistry,
   ROLES,
   RoleSelection,
+  rollRandomEvent,
+  assignSecretMissions,
+  evaluateSecretMissions,
 } from '@mafia-after-dark/game-engine';
 import { generateMatchId } from '../utils';
 import { config } from '../config';
@@ -372,7 +375,7 @@ export class MatchManager extends EventEmitter<MatchManagerEvents> {
       doctorLastProtected: new Map(),
       mayorRevealed: new Set(),
       vigilanteLostAbility: new Set(),
-      secretMissions: new Map(),
+      secretMissions: settings.secretMissions ? assignSecretMissions(gamePlayers) : new Map(),
     };
   }
 
@@ -559,6 +562,16 @@ export class MatchManager extends EventEmitter<MatchManagerEvents> {
   ): void {
     switch (phase) {
       case 'night': {
+        const serverState = state as ServerGameState;
+        if (match.settings.randomEvents) {
+          const rolled = rollRandomEvent(state);
+          if (rolled) {
+            serverState.randomEvent = rolled.event;
+            state.events.push(rolled.gameEvent);
+          } else {
+            serverState.randomEvent = undefined;
+          }
+        }
         // Resolve all night actions simultaneously
         const newState = resolveNightActions(state);
         // Copy resolved state back

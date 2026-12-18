@@ -1,191 +1,190 @@
 /**
  * Mafia: After Dark - Join Room Screen
- * Enter room code to join a game
+ * Clean code entry, deep-link prefill, and real socket error handling
  */
 
-import React, { useState, useRef, useEffect } from 'react';
-import { View, Keyboard, TouchableOpacity } from 'react-native';
+import React, { useState, useEffect } from 'react';
+import { View, Keyboard, TouchableOpacity, StyleSheet } from 'react-native';
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
   withTiming,
-  withSpring,
-  Easing,
-  interpolateColor,
 } from 'react-native-reanimated';
+import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
+import { useTranslation } from 'react-i18next';
 import { Box, Text, Input, Button, Icon } from '../components/primitives';
-import { Theme, AnimationPresets, Easings } from '../theme';
-import { useNavigation } from '@react-navigation/native';
+import { Theme, Easings } from '../theme';
+import { RootStackParamList } from '../navigation/types';
 import { socketService } from '../services/socketService';
+import { useProfileStore } from '../store/profileStore';
+
+type RouteParams = RouteProp<RootStackParamList, 'JoinRoom'>;
 
 export function JoinRoomScreen(): React.ReactElement {
   const navigation = useNavigation();
-  const [roomCode, setRoomCode] = useState('');
+  const route = useRoute<RouteParams>();
+  const { t } = useTranslation();
+  const { profile } = useProfileStore();
+
+  const [roomCode, setRoomCode] = useState(route.params?.roomCode?.toUpperCase() || '');
   const [error, setError] = useState('');
   const [joining, setJoining] = useState(false);
 
   const formOpacity = useSharedValue(0);
-  const formTranslateY = useSharedValue(40);
-  const inputFocused = useSharedValue(0);
-  const errorOpacity = useSharedValue(0);
-
   const animatedStyle = useAnimatedStyle(() => ({
     opacity: formOpacity.value,
-    transform: [{ translateY: formTranslateY.value }],
-  }));
-
-  const animatedErrorStyle = useAnimatedStyle(() => ({
-    opacity: errorOpacity.value,
-    height: error ? undefined : 0,
-  }));
-
-  const animatedInputBorderStyle = useAnimatedStyle(() => ({
-    borderColor: interpolateColor(inputFocused.value, [0, 1], [Theme.semanticColors.borderDefault, Theme.semanticColors.brandPrimary]),
-    borderWidth: interpolateColor(inputFocused.value, [0, 1], [Theme.borderWidth.thin, Theme.borderWidth.default]),
   }));
 
   useEffect(() => {
-    formOpacity.value = withTiming(1, { duration: 600, easing: Easings.smoothOut });
-    formTranslateY.value = withSpring(0, { damping: 18, stiffness: 150 });
-  }, []);
+    formOpacity.value = withTiming(1, { duration: 280, easing: Easings.smoothOut });
 
-  useEffect(() => {
-    if (error) {
-      errorOpacity.value = withTiming(1, { duration: 300 });
-    } else {
-      errorOpacity.value = withTiming(0, { duration: 300 });
-    }
-  }, [error]);
+    const unsubJoined = socketService.on('room:joined', ({ room }) => {
+      setJoining(false);
+      navigation.navigate('Lobby', { roomCode: room.code });
+    });
 
-  const formatRoomCode = (text: string) => {
-    const cleaned = text.toUpperCase().replace(/[^A-Z0-9]/g, '');
-    const formatted = cleaned.match(/.{1,4}/g)?.join(' ') || cleaned;
-    setRoomCode(formatted);
-    return formatted;
+    const unsubError = socketService.on('room:error', (err) => {
+      setJoining(false);
+      setError(err.message || 'Could not join room');
+    });
+
+    return () => {
+      unsubJoined();
+      unsubError();
+    };
+  }, [navigation]);
+
+  const handleCodeChange = (text: string) => {
+    const cleaned = text.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
+    setRoomCode(cleaned);
+    if (error) setError('');
   };
 
-  const handleJoin = () => {
+  const handleJoin = async () => {
     Keyboard.dismiss();
-    const code = roomCode.replace(/\s/g, '');
-    if (code.length < 4) {
-      setError('Room code must be at least 4 characters');
+    const code = roomCode.trim().toUpperCase();
+    if (code.length !== 6) {
+      setError('Enter the 6-character room code');
       return;
     }
+
     setError('');
     setJoining(true);
-    socketService.joinRoom(code, `Player_${Math.random().toString(36).substr(2, 6)}`);
-  };
 
-  const handlePaste = async () => {
-    // Would use Clipboard API
+    try {
+      await socketService.connect();
+      const nickname = profile?.nickname || `Player_${Math.random().toString(36).slice(2, 6)}`;
+      socketService.joinRoom(code, nickname, profile?.avatar);
+    } catch {
+      setJoining(false);
+      setError('Unable to reach game server. Check your server URL in Settings.');
+    }
   };
 
   return (
-    <View style={{ flex: 1, backgroundColor: Theme.semanticColors.background }}>
-      <Box style={{ flex: 1, paddingHorizontal: Theme.spacing.xl, paddingVertical: Theme.spacing.xl, justifyContent: 'center' }}>
+    <View style={styles.container}>
+      <Box style={styles.inner}>
         {/* Header */}
-        <Box style={{ flexDirection: 'row', alignItems: 'center', gap: Theme.spacing.md, marginBottom: Theme.spacing.xxxl }}>
-          <TouchableOpacity onPress={() => navigation.goBack()}>
-            <Box w={44} h={44} rounded="round" bg="surfaceElevated" align="center" justify="center">
-              <Icon name="chevron-left" size="lg" color="textPrimary" />
-            </Box>
+        <Box style={styles.header}>
+          <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn} accessibilityLabel="Back">
+            <Icon name="chevron-left" size="lg" color="textPrimary" />
           </TouchableOpacity>
           <Box>
             <Text variant="screenTitle" style={{ color: Theme.semanticColors.textPrimary }}>
-              Join Room
+              {t('home.joinRoom')}
             </Text>
-            <Text variant="labelSmall" style={{ color: Theme.semanticColors.textMuted }}>
-              Enter the room code
+            <Text variant="bodySmall" style={{ color: Theme.semanticColors.textTertiary }}>
+              Enter a 6-character room code or open an invite link
             </Text>
           </Box>
         </Box>
 
-        <Animated.View style={animatedStyle}>
-          {/* Room code display */}
-          <Box style={{ alignItems: 'center', marginBottom: Theme.spacing.xl }}>
-            <Text variant="labelSmall" style={{ color: Theme.semanticColors.textMuted, textTransform: 'uppercase', letterSpacing: Theme.letterSpacing.wider, marginBottom: Theme.spacing.md }}>
-              Room Code
+        <Animated.View style={[styles.form, animatedStyle]}>
+          <Box style={styles.codePreview}>
+            <Text variant="labelSmall" style={styles.codeLabel}>
+              {t('lobby.roomCode')}
             </Text>
-            <Text variant="timerLarge" style={{ color: Theme.semanticColors.textPrimary, letterSpacing: Theme.letterSpacing.widest, fontFamily: Theme.fontFamilies.monoBold }}>
-              {roomCode || '— — — —'}
+            <Text variant="timerLarge" style={styles.codeDisplay}>
+              {roomCode ? roomCode.split('').join(' ') : '— — — — — —'}
             </Text>
           </Box>
 
-          {/* Input field */}
           <Input
-            label="Room Code"
-            placeholder="A1B2"
+            label={t('lobby.roomCode')}
+            placeholder="ABC123"
             value={roomCode}
-            onChangeText={formatRoomCode}
+            onChangeText={handleCodeChange}
             autoCapitalize="characters"
-            maxLength={19} // 4 chars + 3 spaces + buffer
-            style={{ width: '100%', maxWidth: 300 }}
-            onFocus={() => { inputFocused.value = withTiming(1, { duration: 150 }); }}
-            onBlur={() => { inputFocused.value = withTiming(0, { duration: 150 }); }}
-            autoFocus
+            autoCorrect={false}
+            maxLength={6}
+            error={error || undefined}
           />
 
-          {/* Error message */}
-          <Animated.View style={animatedErrorStyle}>
-            {error && (
-              <Box
-                style={{
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  gap: Theme.spacing.sm,
-                  padding: Theme.spacing.md,
-                  backgroundColor: Theme.semanticColors.status.error + '20',
-                  borderRadius: Theme.borderRadius.md,
-                  borderWidth: Theme.borderWidth.thin,
-                  borderColor: Theme.semanticColors.status.error,
-                }}
-              >
-                <Icon name="alert-circle" size="md" color="status-error" />
-                <Text variant="bodySmall" style={{ color: Theme.semanticColors.status.error, flex: 1 }}>
-                  {error}
-                </Text>
-              </Box>
-            )}
-          </Animated.View>
-
-          {/* Action buttons */}
-          <Box style={{ gap: Theme.spacing.md, marginTop: Theme.spacing.xl }}>
+          <Box style={styles.submitWrap}>
             <Button
               variant="primary"
-              size="xl"
+              size="lg"
               fullWidth
-              label="Join Room"
-              icon={<Icon name="login" size="lg" color="textInverse" />}
-              onPress={handleJoin}
-              disabled={joining || roomCode.replace(/\s/g, '').length < 4}
               loading={joining}
+              disabled={joining || roomCode.length !== 6}
+              label={t('home.joinRoom')}
+              onPress={handleJoin}
             />
-            <Button
-              variant="outline"
-              size="md"
-              fullWidth
-              label="Paste from Clipboard"
-              icon={<Icon name="content-paste" size="md" color="brandPrimary" />}
-              onPress={handlePaste}
-            />
-            <Button
-              variant="ghost"
-              size="md"
-              fullWidth
-              label="Scan QR Code"
-              icon={<Icon name="qrcode-scan" size="md" color="textTertiary" />}
-              onPress={() => { /* QR scanner */ }}
-            />
-          </Box>
-
-          {/* Help text */}
-          <Box style={{ marginTop: Theme.spacing.xl, alignItems: 'center' }}>
-            <Text variant="bodySmall" style={{ color: Theme.semanticColors.textMuted, textAlign: 'center' }}>
-              Room codes are 4-8 characters. Ask the host for the code.
-            </Text>
           </Box>
         </Animated.View>
       </Box>
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: Theme.semanticColors.background,
+  },
+  inner: {
+    flex: 1,
+    paddingHorizontal: Theme.spacing.xl,
+    paddingTop: Theme.spacing.xxxl,
+  },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Theme.spacing.md,
+    marginBottom: Theme.spacing.xxxl,
+  },
+  backBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: Theme.borderRadius.md,
+    backgroundColor: Theme.semanticColors.surface,
+    borderWidth: Theme.borderWidth.thin,
+    borderColor: Theme.semanticColors.borderDefault,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  form: {
+    gap: Theme.spacing.xl,
+  },
+  codePreview: {
+    alignItems: 'center',
+    paddingVertical: Theme.spacing.xl,
+    borderTopWidth: Theme.borderWidth.hairline,
+    borderBottomWidth: Theme.borderWidth.hairline,
+    borderColor: Theme.semanticColors.borderDefault,
+  },
+  codeLabel: {
+    color: Theme.semanticColors.textMuted,
+    textTransform: 'uppercase',
+    letterSpacing: 1.5,
+    marginBottom: Theme.spacing.sm,
+  },
+  codeDisplay: {
+    color: Theme.semanticColors.brandPrimary,
+    fontVariant: ['tabular-nums'],
+    letterSpacing: 4,
+  },
+  submitWrap: {
+    marginTop: Theme.spacing.sm,
+  },
+});
