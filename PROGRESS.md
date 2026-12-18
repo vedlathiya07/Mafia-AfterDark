@@ -770,7 +770,85 @@ npm test --workspace=apps/server -- --runInBand   # ✅ 31 tests pass
 ```
 
 ### Remaining Tasks:
-1. Gameplay socket handlers (night actions, voting)
-2. Client-side GameplayScreen integration
-3. Moderator narration integration
-4. Voice permission changes per phase
+1. Client-side GameplayScreen integration
+2. Moderator narration integration
+3. Voice permission changes per phase
+
+---
+
+## Current Session Focus: Complete Multiplayer Gameplay Implementation ✅ COMPLETE
+
+### Completed Tasks (Gameplay Socket Implementation):
+1. ✅ **Created GameplaySocketHandler** (`apps/server/src/socket/GameplaySocketHandler.ts`) with comprehensive gameplay event handlers:
+   - `room:start-game` - Host-only match initialization with validation
+   - `game:night-action` - Night action submission with full validation (role, phase, alive status, targets, ability usage)
+   - `game:vote` / `game:confirm-vote` - Voting and vote locking with revote support
+   - `game:request-rematch` - Host-only rematch with full state reset
+
+2. ✅ **Connected GamePhaseScheduler callbacks** in `apps/server/src/index.ts`:
+   - `onPhaseTransition` emits phase-specific events:
+     - Night: `emitNightActionRequests()` to players with valid actions
+     - Voting/Revoting: `emitVotingStart()` with correct candidates
+     - Morning: `emitMorningAnnouncement()` with night events
+   - `onMatchEnd` uses `emitMatchWin()` / `emitMatchDraw()` for proper results
+
+3. ✅ **Implemented server-authoritative validation**:
+   - All actions validated against player role, current phase, alive status
+   - Target eligibility checked per action type (Mafia can't target Mafia, Doctor consecutive protection restriction, etc.)
+   - Ability usage limits enforced (Vigilante 2 bullets, Survivor 2 vests, Mayor 1 reveal)
+   - Private role delivery via `game:role-reveal` to each player individually
+   - Never broadcasts complete role assignments
+
+4. ✅ **Restricted revoting implementation**:
+   - Only tied candidates from initial vote are eligible
+   - Votes for non-tied, dead, or nonexistent players rejected
+   - Second tie results in no elimination (per PRODUCT_SPEC.md)
+
+5. ✅ **Personal victory persistence across rounds**:
+   - Jester/Executioner victories detected during game and preserved
+   - Survivor victories checked at game end
+   - `GamePhaseScheduler` writes back `personalVictories` after every `evaluateWinConditions` call
+
+6. ✅ **Fixed PersonalVictory type consistency**:
+   - Updated `WinEvaluationResult` in game-engine to use `PersonalVictory[]`
+   - Updated `checkPersonalVictory` return type with proper `WinCondition` and `RoleId`
+   - Updated `GamePhaseScheduler` `MatchEndCallback` type
+
+7. ✅ **Cross-room isolation verified** - Gameplay events only emitted to players in the same room
+
+### Results:
+- **All 45 game-engine tests passing** (nightActions, voting, victory)
+- **All 31 server tests passing** (health, scheduler, roomSocket)
+- **Full workspace TypeScript: 0 errors**
+- **All builds successful**: shared, game-engine, server, mobile
+- **Mobile TypeScript: 0 errors**
+
+### Files Created:
+- `apps/server/src/socket/GameplaySocketHandler.ts` - Complete gameplay socket handlers
+
+### Files Modified:
+- `apps/server/src/index.ts` - Added gameplay socket initialization and phase callbacks
+- `apps/server/src/services/GamePhaseScheduler.ts` - Fixed PersonalVictory type, persistence logic
+- `apps/server/src/socket/RoomSocketHandler.ts` - Exported helper functions for gameplay handlers
+- `apps/server/src/types/index.ts` - Re-exported MatchState type
+- `packages/game-engine/src/actions.ts` - Fixed WinEvaluationResult, checkPersonalVictory types
+
+### Validation Commands Run:
+```bash
+npm run build --workspace=packages/shared         # ✅ Success
+npm run build --workspace=packages/game-engine    # ✅ Success
+npm run build --workspace=apps/server             # ✅ Success
+npx tsc --noEmit                                  # ✅ 0 errors
+npx tsc --noEmit -p apps/mobile/tsconfig.json     # ✅ 0 errors
+npm test --workspace=packages/game-engine         # ✅ 45 tests pass
+npm test --workspace=apps/server -- --runInBand   # ✅ 31 tests pass
+```
+
+### Git Commit:
+- Commit: `595f8cb` - "feat: implement complete authoritative multiplayer gameplay through Socket.IO"
+- Pushed to: `origin/claude-native-edition`
+
+### Remaining Tasks:
+1. Client-side GameplayScreen integration
+2. Moderator narration integration
+3. Voice permission changes per phase
