@@ -26,6 +26,48 @@ import { SessionStorage, MMKVStorage } from '../storage/MMKVStorage';
 export const DEFAULT_DEV_SERVER_URL = 'http://10.45.100.228:3000';
 const SERVER_URL_STORAGE_KEY = 'server_url';
 
+export type ConnectionState =
+  | 'idle'
+  | 'connecting'
+  | 'waking-up'
+  | 'connected'
+  | 'reconnecting'
+  | 'unavailable'
+  | 'invalid-url'
+  | 'timeout';
+
+export function validateServerUrl(rawUrl: string): { valid: boolean; normalized: string; reason?: string } {
+  const trimmed = rawUrl.trim().replace(/\/+$/, '');
+  if (!trimmed) {
+    return { valid: false, normalized: '', reason: 'Server address cannot be empty.' };
+  }
+  if (!/^https?:\/\/[^\s/$.?#].[^\s]*$/i.test(trimmed)) {
+    return { valid: false, normalized: trimmed, reason: 'Invalid server address. Use http:// or https://.' };
+  }
+  return { valid: true, normalized: trimmed };
+}
+
+export function formatConnectionError(state: ConnectionState, rawMessage?: string): string {
+  switch (state) {
+    case 'invalid-url':
+      return 'Invalid server address. Check the server URL in Settings → Advanced Connection.';
+    case 'timeout':
+      return 'Server took too long to respond. If using free hosting, it may still be waking up—please retry.';
+    case 'waking-up':
+      return 'Waking up multiplayer server… this can take up to 30 seconds.';
+    case 'unavailable':
+      return 'Multiplayer server is unreachable right now. Check your internet connection or server URL in Settings.';
+    default:
+      if (rawMessage && /timeout/i.test(rawMessage)) {
+        return 'Connection timed out while reaching the server. Please tap Retry.';
+      }
+      if (rawMessage && /websocket|xhr poll|network|ECONNREFUSED|ENOTFOUND/i.test(rawMessage)) {
+        return 'Unable to reach the multiplayer server. Verify your internet connection or configure the server URL in Settings.';
+      }
+      return rawMessage || 'Could not connect to the multiplayer server.';
+  }
+}
+
 // Socket.IO v4 types: Socket<ListenEvents, EmitEvents>
 type TypedSocket = Socket<ServerToClientEvents, ClientToServerEvents>;
 
@@ -41,6 +83,7 @@ interface SocketEventMap {
   connected: [];
   disconnected: [reason: string];
   connection_error: [error: Error];
+  connection_state: [state: ConnectionState, message?: string];
   reconnecting: [{ attempt: number; delay: number }];
   reconnect_failed: [];
   'room:created': [data: { room: PublicRoomDTO; player: PublicPlayerDTO }];
@@ -160,14 +203,26 @@ class SocketService {
   private maxReconnectDelay = 30000;
   private connected = false;
   private connecting = false;
+  private connectionState: ConnectionState = 'idle';
   private sessionToken: string | null = null;
   private roomCode: string | null = null;
   private playerId: string | null = null;
   private heartbeatInterval: ReturnType<typeof setInterval> | null = null;
+  private connectTimeoutTimer: ReturnType<typeof setTimeout> | null = null;
+  private wakingUpTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor(serverUrl?: string) {
     const savedUrl = MMKVStorage.getItem(SERVER_URL_STORAGE_KEY);
     this.serverUrl = serverUrl || savedUrl || DEFAULT_DEV_SERVER_URL;
+  }
+
+  private setConnectionState(state: ConnectionState, message?: string): void {
+    this.connectionState = state;
+    this.emit('connection_state', state, message);
+  }
+
+  public getConnectionState(): ConnectionState {
+    return this.connectionState;
   }
 
   // Subscribe to events with proper cleanup function
@@ -215,12 +270,32 @@ class SocketService {
   // CONNECTION MANAGEMENT
   // ============================================
 
+  private clearConnectionTimers(): void {
+    if (this.connectTimeoutTimer) {
+      clearTimeout(this.connectTimeoutTimer);
+      this.connectTimeoutTimer = null;
+    }
+    if (this.wakingUpTimer) {
+      clearTimeout(this.wakingUpTimer);
+      this.wakingUpTimer = null;
+    }
+  }
+
   connect(): Promise<void> {
     return new Promise((resolve, reject) => {
       if (this.socket?.connected) {
+        this.setConnectionState('connected');
         resolve();
         return;
       }
+
+      const validation = validateServerUrl(this.serverUrl);
+      if (!validation.valid) {
+        this.setConnectionState('invalid-url', validation.reason);
+        reject(new Error(formatConnectionError('invalid-url', validation.reason)));
+        return;
+      }
+      this.serverUrl = validation.normalized;
 
       if (this.connecting) {
         // Wait for existing connection attempt
@@ -230,13 +305,21 @@ class SocketService {
             resolve();
           } else if (!this.connecting) {
             clearInterval(checkConnection);
-            reject(new Error('Connection failed'));
+            reject(new Error(formatConnectionError(this.connectionState)));
           }
         }, 100);
         return;
       }
 
+      // Clean up any stale disconnected socket instance before creating a new one
+      if (this.socket) {
+        this.socket.removeAllListeners();
+        this.socket.disconnect();
+        this.socket = null;
+      }
+
       this.connecting = true;
+      this.setConnectionState('connecting');
 
       // Try to restore session
       const session = SessionStorage.getSession();
@@ -247,8 +330,10 @@ class SocketService {
       }
 
       this.socket = io(this.serverUrl, {
-        transports: ['websocket', 'polling'],
-        timeout: 10000,
+        path: '/socket.io',
+        transports: ['polling', 'websocket'],
+        upgrade: true,
+        timeout: 45000,
         autoConnect: true,
         reconnection: false, // We handle reconnection manually
         auth: this.sessionToken ? { sessionToken: this.sessionToken } : undefined,
@@ -257,50 +342,76 @@ class SocketService {
 
       this.setupEventHandlers();
 
+      let settled = false;
+
+      this.wakingUpTimer = setTimeout(() => {
+        if (this.connecting && !this.connected) {
+          this.setConnectionState('waking-up', formatConnectionError('waking-up'));
+        }
+      }, 4000);
+
       this.socket.on('connect', () => {
+        this.clearConnectionTimers();
         this.connected = true;
         this.connecting = false;
         this.reconnectAttempts = 0;
         this.reconnectDelay = 1000;
         this.startHeartbeat();
+        this.setConnectionState('connected');
         this.emit('connected');
-        resolve();
+        if (!settled) {
+          settled = true;
+          resolve();
+        }
       });
 
       this.socket.on('connect_error', (error: Error) => {
+        this.clearConnectionTimers();
         this.connecting = false;
+        this.setConnectionState('unavailable', formatConnectionError('unavailable', error.message));
         this.emit('connection_error', error);
-        if (!this.connected) {
-          reject(error);
+        if (!this.connected && !settled) {
+          settled = true;
+          reject(new Error(formatConnectionError('unavailable', error.message)));
         }
       });
 
       this.socket.on('disconnect', (reason: string) => {
+        this.clearConnectionTimers();
         this.connected = false;
         this.stopHeartbeat();
+        this.setConnectionState('reconnecting');
         this.emit('disconnected', reason);
         this.handleReconnect(reason);
       });
 
-      // Set connection timeout
-      setTimeout(() => {
+      // Set connection timeout (45s to allow free-tier server cold start)
+      this.connectTimeoutTimer = setTimeout(() => {
         if (this.connecting && !this.connected) {
+          this.clearConnectionTimers();
           this.connecting = false;
           this.socket?.disconnect();
-          reject(new Error('Connection timeout'));
+          this.setConnectionState('timeout', formatConnectionError('timeout'));
+          if (!settled) {
+            settled = true;
+            reject(new Error(formatConnectionError('timeout')));
+          }
         }
-      }, 15000);
+      }, 45000);
     });
   }
 
   disconnect(): void {
+    this.clearConnectionTimers();
     this.stopHeartbeat();
     if (this.socket) {
+      this.socket.removeAllListeners();
       this.socket.disconnect();
       this.socket = null;
     }
     this.connected = false;
     this.connecting = false;
+    this.setConnectionState('idle');
     SessionStorage.clearSession();
   }
 
@@ -535,8 +646,20 @@ class SocketService {
   // ============================================
 
   setServerUrl(url: string): void {
-    this.serverUrl = url;
-    MMKVStorage.setItem(SERVER_URL_STORAGE_KEY, url);
+    const validation = validateServerUrl(url);
+    const normalized = validation.normalized || url.trim();
+    if (this.socket) {
+      this.clearConnectionTimers();
+      this.stopHeartbeat();
+      this.socket.removeAllListeners();
+      this.socket.disconnect();
+      this.socket = null;
+      this.connected = false;
+      this.connecting = false;
+      this.setConnectionState('idle');
+    }
+    this.serverUrl = normalized;
+    MMKVStorage.setItem(SERVER_URL_STORAGE_KEY, normalized);
   }
 
   getServerUrl(): string {

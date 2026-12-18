@@ -11,10 +11,10 @@ import Animated, {
   withTiming,
   withDelay,
 } from 'react-native-reanimated';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useIsFocused } from '@react-navigation/native';
 import { useTranslation } from 'react-i18next';
 import { Box, Text, Button, Icon, ScreenContainer } from '../components/primitives';
-import { NoirScene } from '../artwork';
+import { NoirScene, AtmosphericVfx } from '../artwork';
 import { Theme, Easings } from '../theme';
 import { useGameStore } from '../store/gameStore';
 import { useProfileStore } from '../store/profileStore';
@@ -23,6 +23,7 @@ import { socketService } from '../services/socketService';
 
 export function HomeScreen(): React.ReactElement {
   const navigation = useNavigation();
+  const isFocused = useIsFocused();
   const { t } = useTranslation();
   const { profile } = useProfileStore();
   const { currentRoom, currentPhase } = useGameStore();
@@ -73,9 +74,10 @@ export function HomeScreen(): React.ReactElement {
 
   return (
     <ScreenContainer edges={['top']} scroll horizontalPadding={0} keyboardAvoiding={false}>
-        {/* Atmospheric full-width noir skyline */}
+        {/* Atmospheric full-width noir skyline with live Skia rain VFX */}
         <Animated.View style={[styles.heroContainer, animatedHeaderStyle]}>
-          <NoirScene variant="city-skyline" height={230} />
+          <NoirScene variant="city-skyline" height={240} />
+          <AtmosphericVfx variant="rain" height={240} paused={!isFocused} />
           <View style={styles.heroOverlay}>
             <Text variant="labelSmall" style={styles.editionLabel}>
               {profile?.nickname ? `Welcome back, ${profile.nickname}` : 'Secret Society'}

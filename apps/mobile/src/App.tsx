@@ -1,11 +1,12 @@
 import React, { useEffect } from 'react';
-import { StatusBar } from 'react-native';
+import { AppState, StatusBar } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AppNavigator } from './navigation/AppNavigator';
 import { Theme } from './theme';
 import { initLocalization } from './localization';
 import { initGameSync, teardownGameSync } from './services/gameSync';
+import { audioService, SOUND_KEYS } from './services/audioService';
 import { useProfileStore } from './store/profileStore';
 
 export function App(): React.ReactElement {
@@ -17,7 +18,19 @@ export function App(): React.ReactElement {
 
   useEffect(() => {
     initGameSync();
+    audioService.playMusic(SOUND_KEYS.MUSIC_LOBBY).catch(() => {});
+
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') {
+        audioService.resumeMusic();
+      } else if (state === 'background' || state === 'inactive') {
+        audioService.pauseMusic();
+      }
+    });
+
     return () => {
+      sub.remove();
+      audioService.cleanup();
       teardownGameSync();
     };
   }, []);
@@ -27,7 +40,7 @@ export function App(): React.ReactElement {
       <SafeAreaProvider>
         <StatusBar
           barStyle="light-content"
-          backgroundColor={Theme.semanticColors.background}
+          backgroundColor="transparent"
           translucent
         />
         <AppNavigator />

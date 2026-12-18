@@ -19,7 +19,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { Box, Text, Button, Icon, Card } from '../components/primitives';
 import { RoleCard } from '../components/game/RoleCard';
-import { RolePortrait } from '../artwork';
+import { RolePortrait, AtmosphericVfx } from '../artwork';
 import { Theme, AnimationPresets, Easings, Duration } from '../theme';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import { roleRegistry, ROLES } from '@mafia-after-dark/game-engine';
@@ -245,6 +245,7 @@ export function RoleRevealScreen(): React.ReactElement {
           vignetteAnimatedStyle,
         ]}
       />
+      <AtmosphericVfx variant="motes" height={320} />
 
       {/* Glitch effect layer */}
       <Animated.View

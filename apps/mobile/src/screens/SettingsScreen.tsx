@@ -26,6 +26,7 @@ export function SettingsScreen(): React.ReactElement {
   const { audioSettings, updateAudioSettings, profile, updateLanguage } = useProfileStore();
   const [serverUrlInput, setServerUrlInput] = useState(socketService.getServerUrl());
   const [serverSaved, setServerSaved] = useState(false);
+  const [showAdvancedConnection, setShowAdvancedConnection] = useState(false);
   const currentLanguage = profile?.language || 'en';
 
   const handleLanguageChange = (code: SupportedLanguage) => {
@@ -237,7 +238,7 @@ export function SettingsScreen(): React.ReactElement {
           />
         </View>
 
-        {/* Server Connection */}
+        {/* Advanced Connection Settings (collapsible for developer/LAN overrides) */}
         <View
           style={{
             paddingTop: Theme.spacing.md,
@@ -246,23 +247,49 @@ export function SettingsScreen(): React.ReactElement {
             gap: Theme.spacing.md,
           }}
         >
-          <Text variant="sectionHeadingSmall" color="brandPrimary">
-            Multiplayer Server
-          </Text>
-          <Input
-            label="Server URL"
-            placeholder="http://192.168.1.10:3000"
-            value={serverUrlInput}
-            onChangeText={setServerUrlInput}
-            autoCapitalize="none"
-            autoCorrect={false}
-          />
-          <Button
-            variant="secondary"
-            size="md"
-            label={serverSaved ? 'Server URL Updated' : 'Save Server URL'}
-            onPress={handleSaveServerUrl}
-          />
+          <TouchableOpacity
+            onPress={() => setShowAdvancedConnection((prev) => !prev)}
+            activeOpacity={0.7}
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              minHeight: 44,
+            }}
+          >
+            <View>
+              <Text variant="sectionHeadingSmall" color="brandPrimary">
+                Advanced Connection Settings
+              </Text>
+              <Text variant="bodyXSmall" color="textMuted">
+                Optional custom server address for local QA testing
+              </Text>
+            </View>
+            <Icon
+              name={showAdvancedConnection ? 'chevron-up' : 'chevron-down'}
+              size={20}
+              color="textSecondary"
+            />
+          </TouchableOpacity>
+
+          {showAdvancedConnection ? (
+            <View style={{ gap: Theme.spacing.md }}>
+              <Input
+                label="Server URL"
+                placeholder="https://your-server.onrender.com"
+                value={serverUrlInput}
+                onChangeText={setServerUrlInput}
+                autoCapitalize="none"
+                autoCorrect={false}
+              />
+              <Button
+                variant="secondary"
+                size="md"
+                label={serverSaved ? 'Server URL Updated' : 'Save Server URL'}
+                onPress={handleSaveServerUrl}
+              />
+            </View>
+          ) : null}
         </View>
 
         {/* Dev-only Icon Diagnostic */}

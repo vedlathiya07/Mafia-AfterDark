@@ -857,6 +857,25 @@ npm test --workspace=apps/server -- --runInBand   # ✅ 31 tests pass
    - All builds, TypeScript checks, ESLint (0 errors), and 88 automated tests pass (47 `game-engine`, 33 `server`, 8 `mobile`).
    - Built self-contained `apps/mobile/android/app/build/outputs/apk/qa/app-qa.apk` (22.49 MB / 23,579,728 bytes).
 
+### Playability, Runtime Repair, Immersive Experience & Backend Readiness (`v1.0.2-qa`)
+1. **WebSocket Connectivity & Backend Deployment Readiness**:
+   - Upgraded `apps/mobile/src/services/socketService.ts`: switched to `['polling', 'websocket']` transport negotiation with WebSocket upgrade, 45s cold-start timeout, `waking-up` / `invalid-url` / `unavailable` / `timeout` states, URL validation, stale socket cleanup, and player-friendly error messages with Retry.
+   - Created `render.yaml` Blueprint for Render Free Node.js Web Service (`npm start --workspace=apps/server`, `/api/health`).
+   - Scoped Android network security: strict HTTPS-only in `src/release/res/xml/network_security_config.xml`, local/LAN QA cleartext in `src/qa/` and `src/debug/`, removed global `usesCleartextTraffic` from `AndroidManifest.xml`.
+2. **Authoritative Mode Config Registry (`packages/shared/src/modeConfig.ts`)**:
+   - Consolidated all 6 modes (`minPlayers`, `maxPlayers`, `defaultDurations`, `supportedRoles`, `allowRandomEvents`, `allowSecretMissions`).
+   - Enforced Quick Match `5–7` player limit in both `CreateRoomScreen.tsx` and `apps/server/src/socket/RoomSocketHandler.ts`.
+3. **Android Edge-to-Edge, Named Avatars & Native Slider**:
+   - Enabled true transparent status/navigation bars in `MainActivity.kt`, `styles.xml`, `colors.xml`, and `App.tsx`.
+   - Upgraded `OnboardingScreen.tsx` with 12 named cosmetic avatars (`Phantom` through `Champion`) and clear role-independence explanation.
+   - Replaced custom `Slider.tsx` with `@react-native-community/slider@4.5.2` and moved Server URL config into collapsible Advanced Connection Settings in `SettingsScreen.tsx`.
+4. **Real Audio (`SoundPool` + `MediaPlayer`) & Skia VFX**:
+   - Synthesized 21 original `.wav` audio assets in `apps/mobile/android/app/src/main/res/raw/` and implemented `SoundPool` + looping `MediaPlayer` + music ducking in `AudioModule.kt` and `audioService.ts`.
+   - Added `AtmosphericVfx.tsx` (Skia + Reanimated rain & floating motes, respecting `reducedMotion` and focus state) and enhanced `AtmosphericScenes.tsx` (`city-skyline`).
+5. **Verification & QA APK `v1.0.2-qa` (`versionCode=3`)**:
+   - `90` automated tests passing (`47` game-engine, `33` server, `10` mobile), `tsc` & ESLint `0` errors.
+   - Built `apps/mobile/android/app/build/outputs/apk/qa/app-qa.apk` (`23.64 MB`, `24,785,496` bytes, includes `index.android.bundle`, `4` fonts, `21` `.wav` audio files, `47` `arm64-v8a` native libs).
+
 ---
 
 ## Current Session Focus: Complete Multiplayer Gameplay Implementation ✅ COMPLETE
@@ -1018,3 +1037,22 @@ npm test --workspace=apps/server -- --runInBand   # ✅ 31 tests pass
    - Added `apps/mobile/src/__tests__/uiFoundation.test.ts` (transform/interpolateColor safety scan, icon registry completeness).
    - All builds, TypeScript checks, ESLint (0 errors), and 88 automated tests pass (47 `game-engine`, 33 `server`, 8 `mobile`).
    - Built self-contained `apps/mobile/android/app/build/outputs/apk/qa/app-qa.apk` (22.49 MB / 23,579,728 bytes).
+
+### Playability, Runtime Repair, Immersive Experience & Backend Readiness (`v1.0.2-qa`)
+1. **WebSocket Connectivity & Backend Deployment Readiness**:
+   - Upgraded `apps/mobile/src/services/socketService.ts`: switched to `['polling', 'websocket']` transport negotiation with WebSocket upgrade, 45s cold-start timeout, `waking-up` / `invalid-url` / `unavailable` / `timeout` states, URL validation, stale socket cleanup, and player-friendly error messages with Retry.
+   - Created `render.yaml` Blueprint for Render Free Node.js Web Service (`npm start --workspace=apps/server`, `/api/health`).
+   - Scoped Android network security: strict HTTPS-only in `src/release/res/xml/network_security_config.xml`, local/LAN QA cleartext in `src/qa/` and `src/debug/`, removed global `usesCleartextTraffic` from `AndroidManifest.xml`.
+2. **Authoritative Mode Config Registry (`packages/shared/src/modeConfig.ts`)**:
+   - Consolidated all 6 modes (`minPlayers`, `maxPlayers`, `defaultDurations`, `supportedRoles`, `allowRandomEvents`, `allowSecretMissions`).
+   - Enforced Quick Match `5–7` player limit in both `CreateRoomScreen.tsx` and `apps/server/src/socket/RoomSocketHandler.ts`.
+3. **Android Edge-to-Edge, Named Avatars & Native Slider**:
+   - Enabled true transparent status/navigation bars in `MainActivity.kt`, `styles.xml`, `colors.xml`, and `App.tsx`.
+   - Upgraded `OnboardingScreen.tsx` with 12 named cosmetic avatars (`Phantom` through `Champion`) and clear role-independence explanation.
+   - Replaced custom `Slider.tsx` with `@react-native-community/slider@4.5.2` and moved Server URL config into collapsible Advanced Connection Settings in `SettingsScreen.tsx`.
+4. **Real Audio (`SoundPool` + `MediaPlayer`) & Skia VFX**:
+   - Synthesized 21 original `.wav` audio assets in `apps/mobile/android/app/src/main/res/raw/` and implemented `SoundPool` + looping `MediaPlayer` + music ducking in `AudioModule.kt` and `audioService.ts`.
+   - Added `AtmosphericVfx.tsx` (Skia + Reanimated rain & floating motes, respecting `reducedMotion` and focus state) and enhanced `AtmosphericScenes.tsx` (`city-skyline`).
+5. **Verification & QA APK `v1.0.2-qa` (`versionCode=3`)**:
+   - `90` automated tests passing (`47` game-engine, `33` server, `10` mobile), `tsc` & ESLint `0` errors.
+   - Built `apps/mobile/android/app/build/outputs/apk/qa/app-qa.apk` (`23.64 MB`, `24,785,496` bytes, includes `index.android.bundle`, `4` fonts, `21` `.wav` audio files, `47` `arm64-v8a` native libs).

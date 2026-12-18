@@ -11,6 +11,15 @@ jest.mock('react-native', () => ({
   StyleSheet: { create: (s: any) => s },
 }));
 
+jest.mock('react-native-mmkv', () => ({
+  MMKV: jest.fn().mockImplementation(() => ({
+    getString: jest.fn(),
+    set: jest.fn(),
+    delete: jest.fn(),
+    clearAll: jest.fn(),
+  })),
+}));
+
 jest.mock('react-native-reanimated', () => ({
   Easing: {
     linear: jest.fn(),
@@ -118,5 +127,37 @@ describe('Icon Registry Completeness', () => {
     }
 
     expect(unregistered).toEqual([]);
+  });
+});
+
+describe('Mode Configuration Registry & Socket Validation', () => {
+  it('enforces Quick Match 5-7 player range and applies mode default timers', () => {
+    const {
+      MODE_CONFIG_REGISTRY,
+      clampPlayerCountForMode,
+      validateModePlayerCount,
+    } = require('../../../../packages/shared/dist/modeConfig.js');
+
+    expect(MODE_CONFIG_REGISTRY.quick.minPlayers).toBe(5);
+    expect(MODE_CONFIG_REGISTRY.quick.maxPlayers).toBe(7);
+    expect(MODE_CONFIG_REGISTRY.quick.defaultDurations.night).toBe(30);
+    expect(clampPlayerCountForMode('quick', 8)).toBe(7);
+    expect(clampPlayerCountForMode('quick', 4)).toBe(5);
+    expect(validateModePlayerCount('quick', 8).valid).toBe(false);
+    expect(validateModePlayerCount('quick', 6).valid).toBe(true);
+  });
+
+  it('validates server URLs and formats player-friendly connection errors', () => {
+    const {
+      validateServerUrl,
+      formatConnectionError,
+    } = require('../services/socketService');
+
+    expect(validateServerUrl('https://mafia-server.onrender.com/').normalized).toBe(
+      'https://mafia-server.onrender.com'
+    );
+    expect(validateServerUrl('not-a-url').valid).toBe(false);
+    expect(formatConnectionError('unavailable', 'websocket error')).not.toMatch(/websocket error/i);
+    expect(formatConnectionError('timeout')).toMatch(/retry/i);
   });
 });

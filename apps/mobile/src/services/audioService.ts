@@ -1,6 +1,7 @@
 /**
  * Mafia: After Dark - Audio Service
- * Sound effects, music, narration, and native Android audio focus management
+ * Sound effects (SoundPool), looping noir music/ambience (MediaPlayer),
+ * separate volume channels, ducking, and Android audio focus management.
  */
 
 import { EventEmitter } from './SimpleEventEmitter';
@@ -16,35 +17,65 @@ interface AudioSettings {
   voiceVolume: number;
 }
 
-const TONE_MAP: Record<string, { tone: number; durationMs: number }> = {
-  button_press: { tone: 24, durationMs: 40 },
-  select: { tone: 25, durationMs: 50 },
-  toggle: { tone: 26, durationMs: 45 },
-  notification: { tone: 27, durationMs: 120 },
-  error: { tone: 28, durationMs: 180 },
-  success: { tone: 24, durationMs: 120 },
-  phase_night: { tone: 18, durationMs: 220 },
-  phase_morning: { tone: 20, durationMs: 200 },
-  phase_voting: { tone: 22, durationMs: 180 },
-  elimination: { tone: 16, durationMs: 250 },
-  role_reveal: { tone: 23, durationMs: 160 },
-  player_join: { tone: 25, durationMs: 80 },
-  player_leave: { tone: 21, durationMs: 80 },
+const SFX_RESOURCE_MAP: Record<string, string> = {
+  app_open: 'sfx_app_open',
+  button_press: 'sfx_button_press',
+  button_release: 'sfx_button_press',
+  select: 'sfx_select',
+  toggle: 'sfx_toggle',
+  notification: 'sfx_player_join',
+  error: 'sfx_elimination',
+  success: 'sfx_achievement',
+  copy: 'sfx_select',
+  phase_night: 'sfx_match_start',
+  phase_dawn: 'sfx_phase_morning',
+  phase_morning: 'sfx_phase_morning',
+  phase_discussion: 'sfx_phase_morning',
+  phase_voting: 'sfx_vote_confirm',
+  phase_elimination: 'sfx_elimination',
+  role_reveal: 'sfx_role_reveal',
+  target_select: 'sfx_select',
+  action_confirm: 'sfx_vote_confirm',
+  vote_cast: 'sfx_vote_confirm',
+  elimination: 'sfx_elimination',
+  player_join: 'sfx_player_join',
+  player_leave: 'sfx_player_leave',
+  achievement_unlock: 'sfx_achievement',
+  countdown_warning: 'sfx_vote_tick',
+  countdown_critical: 'sfx_vote_tick',
+  countdown_end: 'sfx_vote_confirm',
+  music_victory_town: 'sfx_win_town',
+  music_victory_mafia: 'sfx_win_mafia',
+  music_victory_assassin: 'sfx_win_assassin',
+  music_draw: 'sfx_draw',
+  rematch: 'sfx_rematch',
+};
+
+const MUSIC_RESOURCE_MAP: Record<string, string> = {
+  music_lobby: 'music_home',
+  music_day: 'music_home',
+  music_night: 'ambience_night',
+  music_tension: 'ambience_night',
+  ambience_lobby: 'music_home',
+  ambience_night: 'ambience_night',
+  ambience_dawn: 'music_home',
+  ambience_morning: 'music_home',
+  ambience_discussion: 'music_home',
 };
 
 class AudioService extends EventEmitter {
   private settings: AudioSettings;
   private loaded = false;
-  private audioFocusListeners: (() => void)[] = [];
 
   constructor() {
     super();
-    this.settings = useProfileStore.getState().audioSettings;
+    this.settings = { ...useProfileStore.getState().audioSettings };
     this.setMaxListeners(50);
   }
 
   async initialize(): Promise<void> {
     if (this.loaded) return;
+    this.settings = { ...useProfileStore.getState().audioSettings };
     try {
       await NativeModules?.AudioModule?.requestAudioFocus?.();
     } catch {
@@ -60,20 +91,31 @@ class AudioService extends EventEmitter {
 
   async playSfx(key: string): Promise<void> {
     await this.initialize();
-    const vol = Math.round(this.settings.sfxVolume * 100);
+    const vol = Math.max(0, Math.min(1, this.settings.sfxVolume));
     if (vol <= 0) return;
 
-    const spec = TONE_MAP[key] || { tone: 24, durationMs: 60 };
+    const resourceName = SFX_RESOURCE_MAP[key] || 'sfx_select';
     try {
-      await NativeModules?.AudioModule?.playTone?.(spec.tone, spec.durationMs, vol);
+      if (NativeModules?.AudioModule?.playSfx) {
+        await NativeModules.AudioModule.playSfx(resourceName, vol);
+      } else {
+        await NativeModules?.AudioModule?.playTone?.(24, 60, Math.round(vol * 100));
+      }
     } catch {
-      // Ignore in non-native environments
+      // Ignore in test/non-native environments
     }
     this.emit('sfx-played', { key });
   }
 
   async playMusic(key: string): Promise<void> {
     await this.initialize();
+    const vol = Math.max(0, Math.min(1, this.settings.musicVolume));
+    const resourceName = MUSIC_RESOURCE_MAP[key] || 'music_home';
+    try {
+      await NativeModules?.AudioModule?.playMusic?.(resourceName, vol, true);
+    } catch {
+      // Ignore in non-native environments
+    }
     this.emit('music-started', { key });
   }
 
@@ -86,12 +128,37 @@ class AudioService extends EventEmitter {
     this.emit('music-stopped');
   }
 
+  pauseMusic(): void {
+    try {
+      NativeModules?.AudioModule?.pauseMusic?.();
+    } catch {
+      // Ignore
+    }
+  }
+
+  resumeMusic(): void {
+    try {
+      NativeModules?.AudioModule?.resumeMusic?.();
+    } catch {
+      // Ignore
+    }
+  }
+
+  duckMusic(ducked: boolean): void {
+    try {
+      NativeModules?.AudioModule?.duckMusic?.(ducked);
+    } catch {
+      // Ignore
+    }
+  }
+
   async playAmbience(key: string): Promise<void> {
-    await this.initialize();
+    await this.playMusic(key);
     this.emit('ambience-started', { key });
   }
 
   async stopAmbience(): Promise<void> {
+    await this.stopMusic();
     this.emit('ambience-stopped');
   }
 
@@ -102,7 +169,13 @@ class AudioService extends EventEmitter {
   }
 
   async setMusicVolume(volume: number): Promise<void> {
-    this.settings.musicVolume = Math.max(0, Math.min(1, volume));
+    const clamped = Math.max(0, Math.min(1, volume));
+    this.settings.musicVolume = clamped;
+    try {
+      NativeModules?.AudioModule?.setMusicVolume?.(clamped);
+    } catch {
+      // Ignore
+    }
   }
 
   async setSfxVolume(volume: number): Promise<void> {
@@ -130,29 +203,13 @@ class AudioService extends EventEmitter {
     }
   }
 
-  onAudioFocusLost(listener: () => void): () => void {
-    this.audioFocusListeners.push(listener);
-    return () => {
-      this.audioFocusListeners = this.audioFocusListeners.filter((l) => l !== listener);
-    };
-  }
-
-  unloadAll(): void {
-    try {
-      NativeModules?.AudioModule?.stopMusic?.();
-    } catch {
-      // Ignore
-    }
-  }
-
-  async destroy(): Promise<void> {
-    this.unloadAll();
+  cleanup(): void {
+    this.stopMusic();
     try {
       NativeModules?.AudioModule?.abandonAudioFocus?.();
     } catch {
       // Ignore
     }
-    this.removeAllListeners();
   }
 }
 
@@ -163,6 +220,7 @@ export function useAudioService() {
 }
 
 export const SOUND_KEYS = {
+  APP_OPEN: 'app_open',
   BUTTON_PRESS: 'button_press',
   BUTTON_RELEASE: 'button_release',
   SELECT: 'select',
@@ -188,6 +246,7 @@ export const SOUND_KEYS = {
   COUNTDOWN_WARNING: 'countdown_warning',
   COUNTDOWN_CRITICAL: 'countdown_critical',
   COUNTDOWN_END: 'countdown_end',
+  REMATCH: 'rematch',
   MUSIC_LOBBY: 'music_lobby',
   MUSIC_NIGHT: 'music_night',
   MUSIC_DAY: 'music_day',

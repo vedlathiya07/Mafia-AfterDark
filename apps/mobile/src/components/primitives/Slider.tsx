@@ -1,23 +1,17 @@
 /**
  * Mafia: After Dark - Slider Primitive
- * Theme-aware slider for volume, duration, etc.
+ * Native SeekBar wrapper using @react-native-community/slider for accurate
+ * thumb positioning, filled track alignment, and accessible interaction.
  */
 
-import React, { forwardRef, useRef } from 'react';
-import { ViewStyle, StyleProp, PanResponder, PanResponderGestureState, LayoutChangeEvent } from 'react-native';
-import Animated, {
-  useSharedValue,
-  useAnimatedStyle,
-  withSpring,
-  interpolate,
-  useDerivedValue,
-} from 'react-native-reanimated';
-import { Box } from './Box';
+import React, { forwardRef } from 'react';
+import { View, ViewStyle, StyleProp } from 'react-native';
+import CommunitySlider from '@react-native-community/slider';
 import { Text } from './Text';
-import { Theme, AnimationPresets } from '../../theme';
+import { Theme } from '../../theme';
 
 export interface SliderProps {
-  /** Current value (0-1) */
+  /** Current value (normalized 0..1 by default) */
   value: number;
   /** Value change handler */
   onValueChange: (value: number) => void;
@@ -68,144 +62,58 @@ export const Slider = forwardRef<any, SliderProps>(
       testID,
       accessibilityLabel,
     },
-    ref
+    _ref
   ) => {
-    const theme = Theme as any;
-    const [isDragging, setIsDragging] = React.useState(false);
-    const [trackWidth, setTrackWidth] = React.useState(0);
-    const progress = useSharedValue((value - min) / (max - min));
-    const thumbPress = useSharedValue(0);
-
-    const clampedProgress = useDerivedValue(() => {
-      return Math.max(0, Math.min(1, progress.value));
-    });
-
-    const animatedTrackStyle = useAnimatedStyle(() => ({
-      width: `${clampedProgress.value * 100}%`,
-      backgroundColor: trackColor?.active || theme.semanticColors.brandPrimary,
-    }));
-
-    const animatedThumbStyle = useAnimatedStyle(() => ({
-      transform: [
-        { translateX: clampedProgress.value * trackWidth },
-        { scale: interpolate(thumbPress.value, [0, 1], [1, 1.3]) },
-      ],
-    }));
-
-    const panResponder = React.useMemo(
-      () =>
-        PanResponder.create({
-          onStartShouldSetPanResponder: () => !disabled,
-          onMoveShouldSetPanResponder: () => !disabled,
-          onPanResponderGrant: () => {
-            setIsDragging(true);
-            thumbPress.value = withSpring(1, AnimationPresets.buttonPress);
-          },
-          onPanResponderMove: (_, gesture: PanResponderGestureState) => {
-            if (trackWidth === 0) return;
-            const locationX = gesture.moveX;
-            const newProgress = Math.max(0, Math.min(1, locationX / trackWidth));
-            const steppedProgress = Math.round(newProgress / (step / (max - min))) * (step / (max - min));
-            const newValue = min + steppedProgress * (max - min);
-            progress.value = steppedProgress;
-            onValueChange(Math.max(min, Math.min(max, newValue)));
-          },
-          onPanResponderRelease: () => {
-            setIsDragging(false);
-            thumbPress.value = withSpring(0, AnimationPresets.buttonRelease);
-          },
-          onPanResponderTerminate: () => {
-            setIsDragging(false);
-            thumbPress.value = withSpring(0, AnimationPresets.buttonRelease);
-          },
-        }),
-      [disabled, trackWidth]
-    );
-
-    const formattedValue = formatValue
-      ? formatValue(value)
-      : showValue
-      ? `${Math.round(value * 100)}%`
-      : '';
+    const safeRange = max > min ? max - min : 1;
+    const clampedValue = Math.max(min, Math.min(max, Number.isFinite(value) ? value : min));
+    const displayValue = formatValue
+      ? formatValue(clampedValue)
+      : `${Math.round(((clampedValue - min) / safeRange) * 100)}%`;
 
     return (
-      <Box
-        style={[{ flexDirection: 'row', alignItems: 'center', gap: theme.spacing.md }, style]}
+      <View
+        style={[{ width: '100%', paddingVertical: Theme.spacing.xs }, style]}
         testID={testID}
       >
-        {leftIcon && (
-          <Box style={{ flexShrink: 0 }}>
-            {leftIcon}
-          </Box>
-        )}
+        <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: 40 }}>
+          {leftIcon ? <View style={{ marginRight: Theme.spacing.sm }}>{leftIcon}</View> : null}
 
-        <Box
-          style={{
-            flex: 1,
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: theme.spacing.md,
-          }}
-          {...panResponder.panHandlers}
-        >
-          <Box
-            style={{
-              flex: 1,
-              height: 4,
-              borderRadius: 2,
-              backgroundColor: trackColor?.inactive || theme.semanticColors.borderDefault,
-              overflow: 'hidden',
-            }}
-            onLayout={(e: LayoutChangeEvent) => {
-              setTrackWidth(e.nativeEvent.layout.width);
-            }}
-          >
-            <Animated.View style={[
-              {
-                position: 'absolute',
-                top: 0,
-                left: 0,
-                bottom: 0,
-                borderRadius: 2,
-              },
-              animatedTrackStyle,
-            ]} />
-          </Box>
-
-          <Animated.View style={animatedThumbStyle}>
-            <Box
-              w={20}
-              h={20}
-              rounded="round"
-              bg={thumbColor || theme.semanticColors.brandPrimary}
-              style={{
-                position: 'absolute',
-                left: -10,
-                top: -8,
-                shadowColor: theme.semanticColors.shadow,
-                shadowOffset: { width: 0, height: 2 },
-                shadowOpacity: 0.3,
-                shadowRadius: 4,
-                elevation: 4,
+          <View style={{ flex: 1 }}>
+            <CommunitySlider
+              value={clampedValue}
+              minimumValue={min}
+              maximumValue={max}
+              step={step}
+              disabled={disabled}
+              onValueChange={(next) => {
+                const bounded = Math.max(min, Math.min(max, Number(next.toFixed(2))));
+                onValueChange(bounded);
               }}
+              minimumTrackTintColor={trackColor?.active || Theme.semanticColors.brandPrimary}
+              maximumTrackTintColor={trackColor?.inactive || Theme.semanticColors.borderDefault}
+              thumbTintColor={thumbColor || Theme.semanticColors.brandPrimary}
+              accessibilityLabel={accessibilityLabel}
+              style={{ width: '100%', height: 40 }}
             />
-          </Animated.View>
-        </Box>
+          </View>
 
-        {rightIcon && (
-          <Box style={{ flexShrink: 0 }}>
-            {rightIcon}
-          </Box>
-        )}
+          {rightIcon ? <View style={{ marginLeft: Theme.spacing.sm }}>{rightIcon}</View> : null}
 
-        {showValue && (
-          <Box style={{ minWidth: 50, alignItems: 'flex-end' }}>
-            <Text variant="numericMedium" style={{ color: theme.semanticColors.textPrimary }}>
-              {formattedValue}
+          {showValue ? (
+            <Text
+              variant="labelSmall"
+              style={{
+                color: Theme.semanticColors.textSecondary,
+                marginLeft: Theme.spacing.sm,
+                minWidth: 42,
+                textAlign: 'right',
+              }}
+            >
+              {displayValue}
             </Text>
-          </Box>
-        )}
-      </Box>
+          ) : null}
+        </View>
+      </View>
     );
   }
 );

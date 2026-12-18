@@ -23,6 +23,7 @@ import {
   RoomState,
   Faction,
   RoleId,
+  validateModePlayerCount,
   PublicRoomDTO,
   PublicPlayerDTO,
   RoomPlayerDTO,
@@ -172,6 +173,12 @@ function validateRoomSettings(settings: Partial<RoomSettings>): { valid: boolean
     const validModes: RoomSettings['gameMode'][] = ['classic', 'quick', 'mystery', 'advanced', 'chaos', 'custom'];
     if (!validModes.includes(settings.gameMode)) {
       return { valid: false, error: 'Invalid game mode' };
+    }
+    if (settings.maxPlayers !== undefined) {
+      const modeCheck = validateModePlayerCount(settings.gameMode, settings.maxPlayers);
+      if (!modeCheck.valid) {
+        return { valid: false, error: modeCheck.error };
+      }
     }
   }
   if (settings.spectatorLevel !== undefined) {

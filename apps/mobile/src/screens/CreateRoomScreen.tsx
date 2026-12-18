@@ -23,18 +23,24 @@ import {
   QuantitySelector,
 } from '../components/primitives';
 import { Theme, Easings } from '../theme';
-import { socketService } from '../services/socketService';
+import { socketService, formatConnectionError, ConnectionState } from '../services/socketService';
 import { useProfileStore } from '../store/profileStore';
-import { RoomSettings, GameMode, SpectatorLevel } from '@mafia-after-dark/shared';
+import {
+  RoomSettings,
+  GameMode,
+  SpectatorLevel,
+  MODE_CONFIG_REGISTRY,
+  getModeConfig,
+  clampPlayerCountForMode,
+} from '@mafia-after-dark/shared';
 
-const GAME_MODES: { value: GameMode; label: string; description: string }[] = [
-  { value: 'classic', label: 'Classic Mafia', description: 'Balanced standard game with core Town, Mafia & Neutral roles' },
-  { value: 'quick', label: 'Quick Match', description: 'Fast-paced 5–7 player session with shorter phases' },
-  { value: 'mystery', label: 'Mystery Mode', description: 'Hidden role composition until elimination reveals' },
-  { value: 'advanced', label: 'Advanced Mode', description: 'Full 11-role pool with tactical counter-play' },
-  { value: 'chaos', label: 'Chaos Mode', description: 'High-variance special roles and unpredictable nights' },
-  { value: 'custom', label: 'Custom Mode', description: 'Configure exact role counts in the lobby' },
-];
+const GAME_MODES: { value: GameMode; label: string; description: string }[] = (
+  Object.values(MODE_CONFIG_REGISTRY)
+).map((m) => ({
+  value: m.id,
+  label: m.label,
+  description: `${m.minPlayers}–${m.maxPlayers} players • ${m.description}`,
+}));
 
 const ROLE_REVEAL_OPTIONS: { value: 'all' | 'faction' | 'none'; label: string; description: string }[] = [
   { value: 'faction', label: 'Faction Only', description: 'Reveal whether eliminated players were Town, Mafia, or Neutral' },
@@ -71,8 +77,26 @@ export function CreateRoomScreen(): React.ReactElement {
   const [secretMissions, setSecretMissions] = useState(false);
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [creating, setCreating] = useState(false);
+  const [connectionHint, setConnectionHint] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const isSubmittingRef = useRef(false);
+  const hasCustomTimersRef = useRef(false);
+
+  const activeModeConfig = getModeConfig(gameMode);
+
+  const handleModeChange = (nextMode: GameMode) => {
+    const cfg = getModeConfig(nextMode);
+    setGameMode(nextMode);
+    setPlayerCount((prev) => clampPlayerCountForMode(nextMode, prev));
+    if (!hasCustomTimersRef.current) {
+      setNightDuration(cfg.defaultDurations.night);
+      setDiscussionDuration(cfg.defaultDurations.discussion);
+      setVotingDuration(cfg.defaultDurations.voting);
+    }
+    if (!cfg.allowSecretMissions) {
+      setSecretMissions(false);
+    }
+  };
 
   const formOpacity = useSharedValue(0);
   const formTranslateY = useSharedValue(16);
@@ -99,9 +123,18 @@ export function CreateRoomScreen(): React.ReactElement {
       setErrorMessage(payload?.message || 'Unable to create room. Please try again.');
     });
 
+    const unsubConnState = socketService.on('connection_state', (state: ConnectionState, msg?: string) => {
+      if (state === 'waking-up' || state === 'connecting') {
+        setConnectionHint(msg || 'Connecting to multiplayer server...');
+      } else {
+        setConnectionHint(null);
+      }
+    });
+
     return () => {
       unsubCreated();
       unsubError();
+      unsubConnState();
     };
   }, [navigation, formOpacity, formTranslateY]);
 
@@ -154,10 +187,12 @@ export function CreateRoomScreen(): React.ReactElement {
     } catch (error) {
       isSubmittingRef.current = false;
       setCreating(false);
+      setConnectionHint(null);
+      const connState = socketService.getConnectionState();
       setErrorMessage(
         error instanceof Error
-          ? `Connection failed: ${error.message}`
-          : 'Could not reach game server. Check your server URL in Settings.'
+          ? error.message
+          : formatConnectionError(connState)
       );
     }
   };
@@ -241,11 +276,29 @@ export function CreateRoomScreen(): React.ReactElement {
       }
     >
       <Animated.View style={[animatedStyle, { gap: Theme.spacing.lg }]}>
-        {errorMessage ? (
+        {connectionHint && creating ? (
           <View
             style={{
               flexDirection: 'row',
               alignItems: 'center',
+              padding: Theme.spacing.md,
+              borderRadius: Theme.borderRadius.md,
+              backgroundColor: Theme.semanticColors.brandPrimary + '1A',
+              borderWidth: Theme.borderWidth.hairline,
+              borderColor: Theme.semanticColors.brandPrimary,
+              gap: Theme.spacing.sm,
+            }}
+          >
+            <Icon name="clock-outline" size={18} color="brandPrimary" />
+            <Text variant="bodySmall" style={{ flex: 1, color: Theme.semanticColors.textPrimary }}>
+              {connectionHint}
+            </Text>
+          </View>
+        ) : null}
+
+        {errorMessage ? (
+          <View
+            style={{
               padding: Theme.spacing.md,
               borderRadius: Theme.borderRadius.md,
               backgroundColor: Theme.semanticColors.status.error + '1F',
@@ -254,10 +307,26 @@ export function CreateRoomScreen(): React.ReactElement {
               gap: Theme.spacing.sm,
             }}
           >
-            <Icon name="alert-circle" size={18} color={Theme.semanticColors.status.error} />
-            <Text variant="bodySmall" style={{ flex: 1, color: Theme.semanticColors.textPrimary }}>
-              {errorMessage}
-            </Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: Theme.spacing.sm }}>
+              <Icon name="alert-circle" size={18} color={Theme.semanticColors.status.error} />
+              <Text variant="bodySmall" style={{ flex: 1, color: Theme.semanticColors.textPrimary }}>
+                {errorMessage}
+              </Text>
+            </View>
+            <View style={{ flexDirection: 'row', gap: Theme.spacing.sm, justifyContent: 'flex-end' }}>
+              <Button
+                variant="secondary"
+                size="sm"
+                label="Connection Settings"
+                onPress={() => navigation.navigate('Settings')}
+              />
+              <Button
+                variant="primary"
+                size="sm"
+                label="Retry"
+                onPress={handleCreate}
+              />
+            </View>
           </View>
         ) : null}
 
@@ -293,7 +362,7 @@ export function CreateRoomScreen(): React.ReactElement {
             value={gameMode}
             options={GAME_MODES}
             onValueChange={(val) => {
-              if (val) setGameMode(val);
+              if (val) handleModeChange(val);
             }}
             helperText={selectedModeMeta?.description}
             testID="create-room-mode-dropdown"
@@ -312,13 +381,13 @@ export function CreateRoomScreen(): React.ReactElement {
                 Maximum Players
               </Text>
               <Text variant="bodyXSmall" color="textMuted" style={{ marginTop: 2 }}>
-                Supports 5 to 16 players
+                Supports {activeModeConfig.minPlayers} to {activeModeConfig.maxPlayers} players
               </Text>
             </View>
             <QuantitySelector
               value={playerCount}
-              min={5}
-              max={16}
+              min={activeModeConfig.minPlayers}
+              max={activeModeConfig.maxPlayers}
               onChange={setPlayerCount}
               testID="create-room-player-stepper"
             />
@@ -363,7 +432,10 @@ export function CreateRoomScreen(): React.ReactElement {
                 value={nightDuration}
                 options={DURATION_OPTIONS}
                 onValueChange={(val) => {
-                  if (val !== null) setNightDuration(val);
+                  if (val !== null) {
+                    hasCustomTimersRef.current = true;
+                    setNightDuration(val);
+                  }
                 }}
                 testID="create-room-night-duration"
               />
@@ -373,7 +445,10 @@ export function CreateRoomScreen(): React.ReactElement {
                 value={discussionDuration}
                 options={DURATION_OPTIONS}
                 onValueChange={(val) => {
-                  if (val !== null) setDiscussionDuration(val);
+                  if (val !== null) {
+                    hasCustomTimersRef.current = true;
+                    setDiscussionDuration(val);
+                  }
                 }}
                 testID="create-room-discussion-duration"
               />
@@ -383,7 +458,10 @@ export function CreateRoomScreen(): React.ReactElement {
                 value={votingDuration}
                 options={DURATION_OPTIONS}
                 onValueChange={(val) => {
-                  if (val !== null) setVotingDuration(val);
+                  if (val !== null) {
+                    hasCustomTimersRef.current = true;
+                    setVotingDuration(val);
+                  }
                 }}
                 testID="create-room-voting-duration"
               />

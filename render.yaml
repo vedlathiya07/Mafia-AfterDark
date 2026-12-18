@@ -1,0 +1,23 @@
+# Render Blueprint for Mafia: After Dark Multiplayer Backend
+# Free-tier Node.js Web Service supporting Express + Socket.IO WebSockets.
+# Note: Free-tier services sleep after 15 minutes of inactivity (~30s cold start)
+# and ephemeral restarts clear in-memory rooms/matches.
+
+services:
+  - type: web
+    name: mafia-after-dark-server
+    runtime: node
+    plan: free
+    region: oregon
+    buildCommand: npm ci && npm run build --workspace=packages/shared && npm run build --workspace=packages/game-engine && npm run build --workspace=apps/server
+    startCommand: npm start --workspace=apps/server
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: HOST
+        value: 0.0.0.0
+      - key: CORS_ORIGIN
+        value: "*"
+      - key: LOG_LEVEL
+        value: info
