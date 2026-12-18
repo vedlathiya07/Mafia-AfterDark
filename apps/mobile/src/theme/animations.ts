@@ -283,10 +283,10 @@ export const Keyframes = {
     { opacity: 0.6 },
     { opacity: 0.3 },
   ],
-  // Shimmer effect
+  // Shimmer effect (numeric offsets in dp for RN 0.74.5 native transform compatibility)
   shimmer: [
-    { transform: [{ translateX: '-100%' }] },
-    { transform: [{ translateX: '100%' }] },
+    { transform: [{ translateX: -200 }] },
+    { transform: [{ translateX: 200 }] },
   ],
   // Fade in up
   fadeInUp: [

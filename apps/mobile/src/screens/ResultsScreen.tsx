@@ -29,6 +29,7 @@ import { Theme, AnimationPresets, Easings } from '../theme';
 import { useGameStore } from '../store/gameStore';
 import { useProfileStore } from '../store/profileStore';
 import { useNavigation } from '@react-navigation/native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { socketService } from '../services/socketService';
 import { audioService } from '../services/audioService';
 import { moderatorService } from '../services/moderatorService';
@@ -43,6 +44,7 @@ type RouteParams = RouteProp<RootStackParamList, 'Results'>;
 
 export function ResultsScreen(): React.ReactElement {
   const navigation = useNavigation();
+  const insets = useSafeAreaInsets();
   const { profile } = useProfileStore();
 
   const {
@@ -257,7 +259,7 @@ export function ResultsScreen(): React.ReactElement {
   };
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
       {/* Atmospheric faction scene */}
       <Animated.View style={[animatedBackgroundStyle, styles.backgroundOverlay]}>
         <NoirScene

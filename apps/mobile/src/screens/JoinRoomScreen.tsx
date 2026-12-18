@@ -12,7 +12,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import { useTranslation } from 'react-i18next';
-import { Box, Text, Input, Button, Icon } from '../components/primitives';
+import { Box, Text, Input, Button, Icon, ScreenContainer } from '../components/primitives';
 import { Theme, Easings } from '../theme';
 import { RootStackParamList } from '../navigation/types';
 import { socketService } from '../services/socketService';
@@ -82,8 +82,7 @@ export function JoinRoomScreen(): React.ReactElement {
   };
 
   return (
-    <View style={styles.container}>
-      <Box style={styles.inner}>
+    <ScreenContainer edges={['top', 'bottom']} scroll>
         {/* Header */}
         <Box style={styles.header}>
           <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn} accessibilityLabel="Back">
@@ -132,8 +131,7 @@ export function JoinRoomScreen(): React.ReactElement {
             />
           </Box>
         </Animated.View>
-      </Box>
-    </View>
+    </ScreenContainer>
   );
 }
 

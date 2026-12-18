@@ -5,6 +5,7 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { View, StyleSheet, TouchableOpacity } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
@@ -41,6 +42,7 @@ const REVEAL_PHASES = [
 export function RoleRevealScreen(): React.ReactElement {
   const navigation = useNavigation();
   const route = useRoute<RoleRevealRouteProp>();
+  const insets = useSafeAreaInsets();
   const { roleId, canSkip, onRevealComplete } = route.params;
 
   const roleFromRegistry = roleRegistry.getRole(roleId as any);
@@ -227,7 +229,7 @@ export function RoleRevealScreen(): React.ReactElement {
   }
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
       {/* Background darkness layer */}
       <Animated.View
         style={[

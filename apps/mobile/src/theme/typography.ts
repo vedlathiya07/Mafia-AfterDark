@@ -178,17 +178,17 @@ export const FontWeights = {
   extraBold: '800' as const,
 };
 
-// Letter spacing
+// Letter spacing - restrained editorial spacing, normal for UI readability
 export const LetterSpacing = {
-  tight: -0.5,
+  tight: -0.25,
   normal: 0,
-  wide: 0.5,
-  wider: 1,
-  widest: 2,
-  display: 1.5,
-  button: 0.5,
+  wide: 0.25,
+  wider: 0.5,
+  widest: 1,
+  display: 0.75,
+  button: 0.2,
   code: 0,
-  timer: 2,
+  timer: 1,
 } as const;
 
 // Typography tokens - complete style definitions
@@ -246,14 +246,14 @@ export const Typography = {
     fontFamily: FontFamilies.uiSemiBold,
     fontSize: FontSizes.h4,
     lineHeight: LineHeights.h4,
-    letterSpacing: LetterSpacing.wide,
+    letterSpacing: LetterSpacing.normal,
     fontWeight: FontWeights.semiBold,
   },
   sectionHeadingSmall: {
     fontFamily: FontFamilies.uiSemiBold,
     fontSize: FontSizes.h5,
     lineHeight: LineHeights.h5,
-    letterSpacing: LetterSpacing.wide,
+    letterSpacing: LetterSpacing.normal,
     fontWeight: FontWeights.semiBold,
   },
 

@@ -9,6 +9,7 @@ import Animated, {
   useSharedValue,
   useAnimatedStyle,
   withSpring,
+  interpolate,
   interpolateColor,
 } from 'react-native-reanimated';
 import { Box } from './Box';
@@ -65,7 +66,7 @@ export const Checkbox = forwardRef<any, CheckboxProps<any>>(
     const animatedCheckStyle = useAnimatedStyle(() => ({
       transform: [
         { scale: checkProgress.value },
-        { rotate: `${interpolateColor(checkProgress.value, [0, 1], [-45, 0])}deg` },
+        { rotate: `${interpolate(checkProgress.value, [0, 1], [-45, 0])}deg` },
       ],
       opacity: checkProgress.value,
     }));

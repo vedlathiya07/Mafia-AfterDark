@@ -12,7 +12,7 @@ import Animated, {
   withSpring,
   withDelay,
   Easing,
-  interpolateColor,
+  interpolate,
   runOnJS,
 } from 'react-native-reanimated';
 import { Box } from '../primitives';
@@ -121,7 +121,7 @@ export const RoleCard = memo(
 
     const animatedContainerStyle = useAnimatedStyle(() => ({
       opacity: reveal ? contentOpacity.value : 1,
-      transform: [{ scale: interpolateColor(revealProgress.value, [0, 1], [1, 1.02]) }],
+      transform: [{ scale: interpolate(revealProgress.value, [0, 1], [1, 1.02]) }],
     }));
 
     const animatedFlipStyle = useAnimatedStyle(() => ({
@@ -135,14 +135,14 @@ export const RoleCard = memo(
 
     const animatedContentStyle = useAnimatedStyle(() => ({
       opacity: contentOpacity.value,
-      transform: [{ translateY: interpolateColor(contentOpacity.value, [0, 1], [30, 0]) }],
+      transform: [{ translateY: interpolate(contentOpacity.value, [0, 1], [30, 0]) }],
     }));
 
     const animatedParticleStyle = useAnimatedStyle(() => ({
-      opacity: interpolateColor(particleProgress.value, [0, 0.5, 1], [0, 1, 0]),
+      opacity: interpolate(particleProgress.value, [0, 0.5, 1], [0, 1, 0]),
       transform: [
-        { translateY: interpolateColor(particleProgress.value, [0, 1], [0, -50]) },
-        { scale: interpolateColor(particleProgress.value, [0, 1], [0.5, 1]) },
+        { translateY: interpolate(particleProgress.value, [0, 1], [0, -50]) },
+        { scale: interpolate(particleProgress.value, [0, 1], [0.5, 1]) },
       ],
     }));
 

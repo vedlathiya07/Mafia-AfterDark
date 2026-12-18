@@ -1,73 +1,68 @@
 /**
  * Mafia: After Dark - Achievements Screen
- * Unlockable medals and progression tracking
+ * Structured gallery of medals tied strictly to real player stats and unlocks.
  */
 
-import React, { useEffect, useRef } from 'react';
-import { View, ScrollView, StyleSheet, StatusBar, FlatList } from 'react-native';
-import Animated, {
-  useSharedValue,
-  useAnimatedStyle,
-  withTiming,
-  withSpring,
-  withDelay,
-  Easing,
-} from 'react-native-reanimated';
-import { Box, Text, Button, Icon, Card, Avatar } from '../components/primitives';
-import { Theme, AnimationPresets, Easings } from '../theme';
-import { useProfileStore } from '../store/profileStore';
+import React, { useMemo } from 'react';
+import { View, TouchableOpacity } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
-import { Achievement as SharedAchievement } from '@mafia-after-dark/shared';
+import { Text, Icon, ScreenContainer, IconName } from '../components/primitives';
+import { Theme } from '../theme';
+import { useProfileStore } from '../store/profileStore';
 
-const ACHIEVEMENTS = [
-  // General
-  { id: 'first_match', name: 'Initiate', description: 'Complete your first match', icon: 'account-plus' as const, category: 'general', rarity: 'common', unlocked: true },
-  { id: 'ten_matches', name: 'Veteran', description: 'Complete 10 matches', icon: 'star' as const, category: 'general', rarity: 'uncommon', unlocked: true },
-  { id: 'fifty_matches', name: 'Legend', description: 'Complete 50 matches', icon: 'trophy' as const, category: 'general', rarity: 'rare', unlocked: false },
-  { id: 'hundred_matches', name: 'Immortal', description: 'Complete 100 matches', icon: 'award' as const, category: 'general', rarity: 'legendary', unlocked: false },
+interface AchievementDefinition {
+  id: string;
+  name: string;
+  description: string;
+  icon: IconName;
+  category: 'general' | 'victory' | 'faction' | 'role' | 'special';
+  rarity: 'common' | 'uncommon' | 'rare' | 'epic' | 'legendary';
+  target?: number;
+  getProgress?: (stats: ReturnType<typeof useProfileStore.getState>['stats']) => number;
+}
 
-  // Victory
-  { id: 'first_win', name: 'First Blood', description: 'Win your first match', icon: 'shield-check' as const, category: 'victory', rarity: 'common', unlocked: true },
-  { id: 'five_wins', name: 'Dominator', description: 'Win 5 matches', icon: 'trophy' as const, category: 'victory', rarity: 'uncommon', unlocked: false },
-  { id: 'twenty_wins', name: 'Conqueror', description: 'Win 20 matches', icon: 'crown' as const, category: 'victory', rarity: 'rare', unlocked: false },
-  { id: 'perfect_game', name: 'Flawless', description: 'Win without any town casualties', icon: 'shield' as const, category: 'victory', rarity: 'epic', unlocked: false },
+const ACHIEVEMENTS: AchievementDefinition[] = [
+  { id: 'first_match', name: 'Initiate', description: 'Complete your first match', icon: 'account-plus', category: 'general', rarity: 'common', target: 1, getProgress: (s) => s?.matchesPlayed ?? 0 },
+  { id: 'ten_matches', name: 'Veteran', description: 'Complete 10 matches', icon: 'star', category: 'general', rarity: 'uncommon', target: 10, getProgress: (s) => s?.matchesPlayed ?? 0 },
+  { id: 'fifty_matches', name: 'Legend', description: 'Complete 50 matches', icon: 'trophy', category: 'general', rarity: 'rare', target: 50, getProgress: (s) => s?.matchesPlayed ?? 0 },
+  { id: 'hundred_matches', name: 'Immortal', description: 'Complete 100 matches', icon: 'award', category: 'general', rarity: 'legendary', target: 100, getProgress: (s) => s?.matchesPlayed ?? 0 },
 
-  // Faction
-  { id: 'town_wins', name: 'Guardian', description: 'Win 5 times as Town', icon: 'shield' as const, category: 'faction', rarity: 'uncommon', unlocked: false },
-  { id: 'mafia_wins', name: 'Don', description: 'Win 5 times as Mafia', icon: 'dagger' as const, category: 'faction', rarity: 'uncommon', unlocked: false },
-  { id: 'neutral_wins', name: 'Lone Wolf', description: 'Win 5 times as Neutral', icon: 'target-account' as const, category: 'faction', rarity: 'rare', unlocked: false },
+  { id: 'first_win', name: 'First Blood', description: 'Win your first match', icon: 'shield-check', category: 'victory', rarity: 'common', target: 1, getProgress: (s) => s?.wins ?? 0 },
+  { id: 'five_wins', name: 'Dominator', description: 'Win 5 matches', icon: 'trophy', category: 'victory', rarity: 'uncommon', target: 5, getProgress: (s) => s?.wins ?? 0 },
+  { id: 'twenty_wins', name: 'Conqueror', description: 'Win 20 matches', icon: 'crown', category: 'victory', rarity: 'rare', target: 20, getProgress: (s) => s?.wins ?? 0 },
 
-  // Role-specific
-  { id: 'police_master', name: 'Detective', description: 'Win 10 times as Police', icon: 'police-badge' as const, category: 'role', rarity: 'uncommon', unlocked: false },
-  { id: 'doctor_master', name: 'Surgeon', description: 'Win 10 times as Doctor', icon: 'stethoscope' as const, category: 'role', rarity: 'uncommon', unlocked: false },
-  { id: 'mayor_master', name: 'Statesman', description: 'Win 10 times as Mayor', icon: 'gavel' as const, category: 'role', rarity: 'uncommon', unlocked: false },
-  { id: 'vigilante_master', name: 'Executioner', description: 'Win 10 times as Vigilante', icon: 'crossbow' as const, category: 'role', rarity: 'rare', unlocked: false },
-  { id: 'spy_master', name: 'Spymaster', description: 'Win 10 times as Spy', icon: 'spy' as const, category: 'role', rarity: 'rare', unlocked: false },
-  { id: 'mafia_master', name: 'Godfather', description: 'Win 10 times as Mafia', icon: 'mask' as const, category: 'role', rarity: 'rare', unlocked: false },
-  { id: 'jester_master', name: 'Fool', description: 'Win 5 times as Jester', icon: 'theater' as const, category: 'role', rarity: 'epic', unlocked: false },
-  { id: 'assassin_master', name: 'Shadow', description: 'Win 5 times as Assassin', icon: 'crosshairs' as const, category: 'role', rarity: 'epic', unlocked: false },
-  { id: 'survivor_master', name: 'Endurer', description: 'Win 5 times as Survivor', icon: 'run' as const, category: 'role', rarity: 'uncommon', unlocked: false },
-  { id: 'executioner_master', name: 'Judge', description: 'Win 5 times as Executioner', icon: 'target-account' as const, category: 'role', rarity: 'epic', unlocked: false },
+  { id: 'town_wins', name: 'Guardian', description: 'Win 5 times as Town', icon: 'shield', category: 'faction', rarity: 'uncommon', target: 5, getProgress: (s) => s?.factionStats?.town?.won ?? 0 },
+  { id: 'mafia_wins', name: 'Don', description: 'Win 5 times as Mafia', icon: 'dagger', category: 'faction', rarity: 'uncommon', target: 5, getProgress: (s) => s?.factionStats?.mafia?.won ?? 0 },
+  { id: 'neutral_wins', name: 'Lone Wolf', description: 'Win 5 times as Neutral', icon: 'target-account', category: 'faction', rarity: 'rare', target: 5, getProgress: (s) => s?.factionStats?.neutral?.won ?? 0 },
 
-  // Special
-  { id: 'jester_win', name: 'The Fool', description: 'Achieve Jester personal victory', icon: 'theater' as const, category: 'special', rarity: 'epic', unlocked: false },
-  { id: 'executioner_win', name: 'Justice', description: 'Achieve Executioner personal victory', icon: 'gavel' as const, category: 'special', rarity: 'epic', unlocked: false },
-  { id: 'survivor_win', name: 'Survivor', description: 'Achieve Survivor personal victory', icon: 'run' as const, category: 'special', rarity: 'rare', unlocked: false },
-  { id: 'mayor_reveal', name: 'Public Figure', description: 'Reveal as Mayor and win', icon: 'badge-account' as const, category: 'special', rarity: 'uncommon', unlocked: false },
-  { id: 'vigilante_perfect', name: 'Justice Served', description: 'Kill only Mafia as Vigilante', icon: 'crossbow' as const, category: 'special', rarity: 'rare', unlocked: false },
-  { id: 'doctor_self_save', name: 'Miracle', description: 'Self-protect and win', icon: 'heart' as const, category: 'special', rarity: 'rare', unlocked: false },
+  { id: 'police_master', name: 'Detective', description: 'Win 10 times as Police', icon: 'police-badge', category: 'role', rarity: 'uncommon', target: 10, getProgress: (s) => s?.roleStats?.police?.won ?? 0 },
+  { id: 'doctor_master', name: 'Surgeon', description: 'Win 10 times as Doctor', icon: 'stethoscope', category: 'role', rarity: 'uncommon', target: 10, getProgress: (s) => s?.roleStats?.doctor?.won ?? 0 },
+  { id: 'mayor_master', name: 'Statesman', description: 'Win 10 times as Mayor', icon: 'gavel', category: 'role', rarity: 'uncommon', target: 10, getProgress: (s) => s?.roleStats?.mayor?.won ?? 0 },
+  { id: 'vigilante_master', name: 'Marksman', description: 'Win 10 times as Vigilante', icon: 'crossbow', category: 'role', rarity: 'rare', target: 10, getProgress: (s) => s?.roleStats?.vigilante?.won ?? 0 },
+  { id: 'spy_master', name: 'Spymaster', description: 'Win 10 times as Spy', icon: 'spy', category: 'role', rarity: 'rare', target: 10, getProgress: (s) => s?.roleStats?.spy?.won ?? 0 },
+  { id: 'mafia_master', name: 'Godfather', description: 'Win 10 times as Mafia', icon: 'mask', category: 'role', rarity: 'rare', target: 10, getProgress: (s) => s?.roleStats?.mafia?.won ?? 0 },
+  { id: 'jester_master', name: 'Fool', description: 'Win 5 times as Jester', icon: 'theater', category: 'role', rarity: 'epic', target: 5, getProgress: (s) => s?.roleStats?.jester?.won ?? 0 },
+  { id: 'assassin_master', name: 'Shadow', description: 'Win 5 times as Assassin', icon: 'crosshairs', category: 'role', rarity: 'epic', target: 5, getProgress: (s) => s?.roleStats?.assassin?.won ?? 0 },
+  { id: 'survivor_master', name: 'Endurer', description: 'Win 5 times as Survivor', icon: 'run', category: 'role', rarity: 'uncommon', target: 5, getProgress: (s) => s?.roleStats?.survivor?.won ?? 0 },
+  { id: 'executioner_master', name: 'Judge', description: 'Win 5 times as Executioner', icon: 'target-account', category: 'role', rarity: 'epic', target: 5, getProgress: (s) => s?.roleStats?.executioner?.won ?? 0 },
+
+  { id: 'jester_win', name: 'The Fool', description: 'Achieve Jester personal victory', icon: 'theater', category: 'special', rarity: 'epic' },
+  { id: 'executioner_win', name: 'Justice', description: 'Achieve Executioner personal victory', icon: 'gavel', category: 'special', rarity: 'epic' },
+  { id: 'survivor_win', name: 'Outlast', description: 'Achieve Survivor personal victory', icon: 'run', category: 'special', rarity: 'rare' },
+  { id: 'mayor_reveal', name: 'Public Figure', description: 'Reveal as Mayor and win', icon: 'badge-account', category: 'special', rarity: 'uncommon' },
+  { id: 'doctor_self_save', name: 'Miracle', description: 'Self-protect and win', icon: 'heart', category: 'special', rarity: 'rare' },
 ];
 
-const CATEGORY_ORDER = ['general', 'victory', 'faction', 'role', 'special'];
-const CATEGORY_LABELS: Record<string, string> = {
-  general: 'General',
-  victory: 'Victories',
+const CATEGORY_ORDER: AchievementDefinition['category'][] = ['general', 'victory', 'faction', 'role', 'special'];
+const CATEGORY_LABELS: Record<AchievementDefinition['category'], string> = {
+  general: 'General Milestones',
+  victory: 'Match Victories',
   faction: 'Faction Mastery',
   role: 'Role Mastery',
   special: 'Special Feats',
 };
 
-const RARITY_COLORS: Record<string, string> = {
+const RARITY_COLORS: Record<AchievementDefinition['rarity'], string> = {
   common: '#99989D',
   uncommon: '#536779',
   rare: '#C4A36A',
@@ -75,296 +70,154 @@ const RARITY_COLORS: Record<string, string> = {
   legendary: '#DCC7A0',
 };
 
-const RARITY_LABELS: Record<string, string> = {
-  common: 'Common',
-  uncommon: 'Uncommon',
-  rare: 'Rare',
-  epic: 'Epic',
-  legendary: 'Legendary',
-};
-
 export function AchievementsScreen(): React.ReactElement {
   const navigation = useNavigation();
   const { stats, achievements } = useProfileStore();
 
-  const bgOpacity = useSharedValue(0);
-  const headerOpacity = useSharedValue(0);
-  const headerTranslateY = useSharedValue(30);
-  const statsOpacity = useSharedValue(0);
-  const listOpacity = useSharedValue(0);
+  const unlockedSet = useMemo(() => {
+    const ids = new Set<string>();
+    if (Array.isArray(achievements)) {
+      for (const a of achievements) {
+        if (a?.unlockedAt) ids.add(a.id);
+      }
+    }
+    return ids;
+  }, [achievements]);
 
-  const animatedBgStyle = useAnimatedStyle(() => ({ opacity: bgOpacity.value }));
-  const animatedHeaderStyle = useAnimatedStyle(() => ({
-    transform: [{ translateY: headerTranslateY.value }],
-    opacity: headerOpacity.value,
-  }));
-  const animatedStatsStyle = useAnimatedStyle(() => ({ opacity: statsOpacity.value }));
-  const animatedListStyle = useAnimatedStyle(() => ({ opacity: listOpacity.value }));
-
-  useEffect(() => {
-    bgOpacity.value = withTiming(1, { duration: 400, easing: Easings.smoothOut });
-    headerTranslateY.value = withDelay(100, withSpring(0, { damping: 18, stiffness: 150 }));
-    headerOpacity.value = withDelay(100, withTiming(1, { duration: 500, easing: Easings.smoothOut }));
-    statsOpacity.value = withDelay(300, withTiming(1, { duration: 500, easing: Easings.smoothOut }));
-    listOpacity.value = withDelay(500, withTiming(1, { duration: 500, easing: Easings.smoothOut }));
-  }, []);
-
-  const unlockedCount = ACHIEVEMENTS.filter(a => a.unlocked).length;
-  const totalCount = ACHIEVEMENTS.length;
-  const progress = unlockedCount / totalCount;
-
-  const getCategoryAchievements = (category: string) => {
-    return ACHIEVEMENTS.filter(a => a.category === category);
-  };
-
-  const isUnlocked = (achievementId: string) => {
-    return achievements?.some(a => a.id === achievementId) || ACHIEVEMENTS.find(a => a.id === achievementId)?.unlocked || false;
-  };
-
-  const renderCategory = ({ item }: { item: string }) => {
-    const categoryAchievements = getCategoryAchievements(item);
-    const unlockedInCategory = categoryAchievements.filter(a => isUnlocked(a.id)).length;
-
-    return (
-      <Box key={item} style={styles.categorySection}>
-        <Box style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: Theme.spacing.md }}>
-          <Text variant="sectionHeading" style={{ color: Theme.semanticColors.textPrimary }}>
-            {CATEGORY_LABELS[item]}
-          </Text>
-          <Text variant="labelSmall" style={{ color: Theme.semanticColors.textMuted }}>
-            {unlockedInCategory}/{categoryAchievements.length}
-          </Text>
-        </Box>
-
-        <FlatList
-          data={categoryAchievements}
-          renderItem={({ item }) => renderAchievement(item)}
-          keyExtractor={item => item.id}
-          contentContainerStyle={styles.achievementList}
-          showsVerticalScrollIndicator={false}
-        />
-      </Box>
-    );
-  };
-
-  const renderAchievement = (achievement: typeof ACHIEVEMENTS[0]) => {
-    const unlocked = isUnlocked(achievement.id);
-    const rarityColor = RARITY_COLORS[achievement.rarity];
-
-    return (
-      <TouchableOpacity
-        key={achievement.id}
-        style={[
-          styles.achievementCard,
-          unlocked ? styles.achievementUnlocked : styles.achievementLocked,
-          { borderColor: rarityColor + '60' },
-        ]}
-        activeOpacity={0.8}
-      >
-        <Box style={styles.achievementIconContainer}>
-          <Box
-            w={56}
-            h={56}
-            rounded="round"
-            bg={unlocked ? rarityColor + '20' : Theme.semanticColors.surfaceOverlay}
-            align="center"
-            justify="center"
-            borderWidth={Theme.borderWidth.thin}
-            borderColor={unlocked ? rarityColor : Theme.semanticColors.borderDefault}
-          >
-            <Icon name={achievement.icon} size="xl" color={unlocked ? rarityColor : Theme.semanticColors.textMuted} />
-          </Box>
-          {unlocked && (
-            <Box
-              position="absolute"
-              top={-4}
-              right={-4}
-              w={20}
-              h={20}
-              rounded="round"
-              bg={rarityColor}
-              align="center"
-              justify="center"
-              borderWidth={2}
-              borderColor={Theme.semanticColors.background}
-            >
-              <Icon name="check" size="xs" color="textInverse" />
-            </Box>
-          )}
-        </Box>
-
-        <Box style={styles.achievementInfo}>
-          <Text variant="body" style={{ color: unlocked ? Theme.semanticColors.textPrimary : Theme.semanticColors.textMuted, fontWeight: '600' }}>
-            {achievement.name}
-          </Text>
-          <Text variant="labelSmall" style={{ color: Theme.semanticColors.textMuted, marginTop: 2 }}>
-            {achievement.description}
-          </Text>
-          <Box style={{ flexDirection: 'row', alignItems: 'center', gap: Theme.spacing.sm, marginTop: Theme.spacing.xs }}>
-            <Box
-              w={6}
-              h={6}
-              rounded="round"
-              bg={rarityColor}
-            />
-            <Text variant="labelXSmall" style={{ color: rarityColor, fontWeight: '600', textTransform: 'uppercase' }}>
-              {RARITY_LABELS[achievement.rarity]}
-            </Text>
-          </Box>
-        </Box>
-      </TouchableOpacity>
-    );
-  };
+  const unlockedCount = useMemo(
+    () =>
+      ACHIEVEMENTS.filter((item) => {
+        if (unlockedSet.has(item.id)) return true;
+        if (item.target && item.getProgress) {
+          return item.getProgress(stats) >= item.target;
+        }
+        return false;
+      }).length,
+    [unlockedSet, stats]
+  );
 
   return (
-    <View style={styles.container}>
-      <StatusBar barStyle="light-content" backgroundColor={Theme.semanticColors.background} translucent />
-
-      <Animated.View style={[animatedBgStyle, styles.background]}>
-        <ScrollView
-          contentContainerStyle={styles.scrollContent}
-          showsVerticalScrollIndicator={false}
+    <ScreenContainer
+      scroll
+      header={
+        <View
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            paddingHorizontal: Theme.spacing.lg,
+            paddingVertical: Theme.spacing.md,
+            borderBottomWidth: Theme.borderWidth.hairline,
+            borderBottomColor: Theme.semanticColors.borderSubtle,
+          }}
         >
-          {/* Header */}
-          <Animated.View style={animatedHeaderStyle}>
-            <Box style={styles.headerCard}>
-              <Box style={{ flexDirection: 'row', alignItems: 'center', gap: Theme.spacing.md, marginBottom: Theme.spacing.md }}>
-                <Box
-                  w={48}
-                  h={48}
-                  rounded="round"
-                  bg={Theme.semanticColors.brandPrimary + '15'}
-                  align="center"
-                  justify="center"
-                >
-                  <Icon name="trophy" size="xl" color="brandPrimary" />
-                </Box>
-                <Box>
-                  <Text variant="screenTitle" style={{ color: Theme.semanticColors.textPrimary }}>
-                    Achievements
-                  </Text>
-                  <Text variant="labelSmall" style={{ color: Theme.semanticColors.textMuted, marginTop: 2 }}>
-                    Medals and commendations
-                  </Text>
-                </Box>
-              </Box>
+          <TouchableOpacity
+            onPress={() => navigation.goBack()}
+            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+            style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginRight: Theme.spacing.sm }}
+          >
+            <Icon name="arrow-left" size={22} color="textPrimary" />
+          </TouchableOpacity>
+          <View style={{ flex: 1 }}>
+            <Text variant="screenTitleSmall" color="textPrimary">
+              Achievements
+            </Text>
+            <Text variant="bodySmall" color="textSecondary">
+              {unlockedCount} of {ACHIEVEMENTS.length} unlocked
+            </Text>
+          </View>
+        </View>
+      }
+    >
+      <View style={{ gap: Theme.spacing.xl }}>
+        {CATEGORY_ORDER.map((category) => {
+          const items = ACHIEVEMENTS.filter((a) => a.category === category);
+          return (
+            <View key={category}>
+              <Text
+                variant="sectionHeadingSmall"
+                color="brandPrimary"
+                style={{ marginBottom: Theme.spacing.sm }}
+              >
+                {CATEGORY_LABELS[category]}
+              </Text>
 
-              {/* Progress */}
-              <Box style={styles.progressContainer}>
-                <Box style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: Theme.spacing.sm }}>
-                  <Text variant="body" style={{ color: Theme.semanticColors.textSecondary }}>
-                    Overall Progress
-                  </Text>
-                  <Text variant="body" style={{ color: Theme.semanticColors.brandPrimary, fontWeight: '700' }}>
-                    {unlockedCount}/{totalCount}
-                  </Text>
-                </Box>
-                <Box
-                  h={8}
-                  rounded="round"
-                  bg={Theme.semanticColors.surfaceOverlay}
-                  overflow="hidden"
-                >
-                  <Animated.View
+              {items.map((item, idx) => {
+                const progress = item.getProgress ? item.getProgress(stats) : 0;
+                const isUnlocked =
+                  unlockedSet.has(item.id) || (item.target !== undefined && progress >= item.target);
+                const rarityColor = RARITY_COLORS[item.rarity];
+                const clampedProgress = item.target ? Math.min(progress, item.target) : 0;
+
+                return (
+                  <View
+                    key={item.id}
                     style={{
-                      width: `${progress * 100}%`,
-                      height: '100%',
-                      backgroundColor: Theme.semanticColors.brandPrimary,
-                      borderRadius: 4,
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      paddingVertical: Theme.spacing.md,
+                      borderBottomWidth: idx < items.length - 1 ? Theme.borderWidth.hairline : 0,
+                      borderBottomColor: Theme.semanticColors.borderSubtle,
+                      gap: Theme.spacing.md,
                     }}
-                  />
-                </Box>
-                <Text variant="labelXSmall" style={{ color: Theme.semanticColors.textMuted, marginTop: Theme.spacing.xs, textAlign: 'right' }}>
-                  {Math.round(progress * 100)}% Complete
-                </Text>
-              </Box>
-            </Box>
-          </Animated.View>
+                  >
+                    <View
+                      style={{
+                        width: 42,
+                        height: 42,
+                        borderRadius: Theme.borderRadius.md,
+                        backgroundColor: isUnlocked
+                          ? rarityColor + '24'
+                          : Theme.semanticColors.surface,
+                        borderWidth: Theme.borderWidth.thin,
+                        borderColor: isUnlocked ? rarityColor : Theme.semanticColors.borderSubtle,
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                      }}
+                    >
+                      <Icon
+                        name={item.icon}
+                        size={20}
+                        color={isUnlocked ? rarityColor : Theme.semanticColors.textSecondary}
+                      />
+                    </View>
 
-          {/* Categories */}
-          <Animated.View style={animatedListStyle}>
-            <FlatList
-              data={CATEGORY_ORDER}
-              renderItem={renderCategory}
-              keyExtractor={item => item}
-              contentContainerStyle={styles.categoriesContent}
-              showsVerticalScrollIndicator={false}
-            />
-          </Animated.View>
-
-          <Box h={Theme.spacing.xxxl} />
-        </ScrollView>
-      </Animated.View>
-    </View>
+                    <View style={{ flex: 1 }}>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                        <Text
+                          variant="body"
+                          style={{
+                            color: isUnlocked
+                              ? Theme.semanticColors.textPrimary
+                              : Theme.semanticColors.textSecondary,
+                            fontWeight: '600',
+                          }}
+                        >
+                          {item.name}
+                        </Text>
+                        <Text
+                          variant="labelXSmall"
+                          style={{ color: isUnlocked ? rarityColor : Theme.semanticColors.textMuted }}
+                        >
+                          {isUnlocked
+                            ? 'Unlocked'
+                            : item.target
+                            ? `${clampedProgress}/${item.target}`
+                            : 'Locked'}
+                        </Text>
+                      </View>
+                      <Text variant="bodyXSmall" color="textMuted" style={{ marginTop: 2 }}>
+                        {item.description}
+                      </Text>
+                    </View>
+                  </View>
+                );
+              })}
+            </View>
+          );
+        })}
+      </View>
+    </ScreenContainer>
   );
 }
 
-import { TouchableOpacity } from 'react-native';
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: Theme.semanticColors.background,
-  },
-  background: {
-    flex: 1,
-  },
-  scrollContent: {
-    flexGrow: 1,
-    paddingHorizontal: Theme.spacing.lg,
-    paddingBottom: Theme.spacing.xxxl,
-  },
-  headerCard: {
-    padding: Theme.spacing.lg,
-    backgroundColor: Theme.semanticColors.surface,
-    borderRadius: Theme.borderRadius.xl,
-    borderWidth: Theme.borderWidth.thin,
-    borderColor: Theme.semanticColors.borderDefault,
-    marginBottom: Theme.spacing.lg,
-  },
-  progressContainer: {
-    marginTop: Theme.spacing.lg,
-    paddingTop: Theme.spacing.lg,
-    borderTopWidth: Theme.borderWidth.hairline,
-    borderTopColor: Theme.semanticColors.borderDefault,
-  },
-  categoriesContent: {
-    paddingBottom: Theme.spacing.xxxl,
-    gap: Theme.spacing.xl,
-  },
-  categorySection: {
-    backgroundColor: Theme.semanticColors.surface,
-    borderRadius: Theme.borderRadius.lg,
-    borderWidth: Theme.borderWidth.thin,
-    borderColor: Theme.semanticColors.borderDefault,
-    padding: Theme.spacing.lg,
-  },
-  achievementList: {
-    gap: Theme.spacing.md,
-    paddingBottom: Theme.spacing.md,
-  },
-  achievementCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Theme.spacing.md,
-    padding: Theme.spacing.md,
-    backgroundColor: Theme.semanticColors.surfaceOverlay,
-    borderRadius: Theme.borderRadius.lg,
-    borderWidth: Theme.borderWidth.thin,
-  },
-  achievementUnlocked: {
-    backgroundColor: Theme.semanticColors.surface,
-  },
-  achievementLocked: {
-    opacity: 0.6,
-  },
-  achievementIconContainer: {
-    position: 'relative',
-    width: 56,
-    height: 56,
-  },
-  achievementInfo: {
-    flex: 1,
-    minWidth: 0,
-  },
-});
+export default AchievementsScreen;

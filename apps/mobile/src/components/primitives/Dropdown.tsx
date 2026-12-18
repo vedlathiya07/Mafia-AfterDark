@@ -1,30 +1,32 @@
 /**
  * Mafia: After Dark - Dropdown Primitive
- * Theme-aware dropdown with anchored menu or bottom sheet
+ * Reliable modal-backed selection sheet with Reanimated motion and safe-area support.
+ * Uses React Native Modal so options never clip inside ScrollViews or Card containers.
  */
 
-import React, { forwardRef, useState, useRef, useEffect } from 'react';
+import React, { forwardRef, useState, useEffect } from 'react';
 import {
+  View,
   ViewStyle,
   TextStyle,
   StyleProp,
-  TouchableOpacityProps,
   Keyboard,
-  Platform,
   TouchableOpacity,
+  Modal,
+  ScrollView,
+  Pressable,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
   withTiming,
   withSpring,
-  Easing,
 } from 'react-native-reanimated';
 import { Box } from './Box';
 import { Text } from './Text';
 import { Icon } from './Icon';
-import { Button } from './Button';
-import { Theme, AnimationPresets, SemanticSpacingKey } from '../../theme';
+import { Theme, AnimationPresets } from '../../theme';
 
 export interface DropdownOption<T = string> {
   value: T;
@@ -53,7 +55,7 @@ export interface DropdownProps<T = string> {
   disabled?: boolean;
   /** Required indicator */
   required?: boolean;
-  /** Use bottom sheet on mobile (default: true for >5 options) */
+  /** Kept for API compatibility; always uses reliable Modal sheet on mobile */
   useBottomSheet?: boolean;
   /** Max height of dropdown menu */
   maxHeight?: number;
@@ -77,445 +79,318 @@ export interface DropdownProps<T = string> {
   renderOption?: (option: DropdownOption<T>, isSelected: boolean) => React.ReactNode;
 }
 
-const DROPDOWN_THRESHOLD = 5;
-
-function DropdownComponent<T = string>({
-  value,
-  options,
-  onValueChange,
-  placeholder = 'Select...',
-  label,
-  error,
-  helperText,
-  disabled = false,
-  required = false,
-  useBottomSheet,
-  maxHeight = 280,
-  style,
-  triggerStyle,
-  textStyle,
-  labelStyle,
-  errorStyle,
-  helperTextStyle,
-  testID,
-  accessibilityLabel,
-  renderOption,
-}: DropdownProps<T>) {
-    const theme = Theme as any;
-    const [isOpen, setIsOpen] = useState(false);
-    const [focused, setFocused] = useState(false);
-    const dropdownRef = useRef<any>(null);
-    const shouldUseBottomSheet = useBottomSheet ?? (options.length > DROPDOWN_THRESHOLD);
-
-    const isSelected = (optionValue: T) => value !== null && value === optionValue;
-
-    const opacity = useSharedValue(0);
-    const translateY = useSharedValue(-10);
-    const chevronRotate = useSharedValue(0);
-
-    const animatedMenuStyle = useAnimatedStyle(() => ({
-      opacity: opacity.value,
-      transform: [{ translateY: translateY.value }],
-    }));
-
-    const animatedChevronStyle = useAnimatedStyle(() => ({
-      transform: [{ rotate: `${chevronRotate.value}deg` }],
-    }));
-
-    const openMenu = () => {
-      if (disabled) return;
-      Keyboard.dismiss();
-      setIsOpen(true);
-      setFocused(true);
-      opacity.value = withTiming(1, { duration: AnimationPresets.dropdownTransition.duration, easing: AnimationPresets.dropdownTransition.easing });
-      translateY.value = withSpring(0, AnimationPresets.dropdownTransition);
-      chevronRotate.value = withSpring(180, AnimationPresets.dropdownTransition);
-    };
-
-    const closeMenu = () => {
-      opacity.value = withTiming(0, { duration: AnimationPresets.dropdownTransition.duration, easing: AnimationPresets.dropdownTransition.easing });
-      translateY.value = withSpring(-10, AnimationPresets.dropdownTransition);
-      chevronRotate.value = withSpring(0, AnimationPresets.dropdownTransition);
-      setTimeout(() => {
-        setIsOpen(false);
-        setFocused(false);
-      }, AnimationPresets.dropdownTransition.duration);
-    };
-
-    const handleOptionPress = (optionValue: T) => {
-      onValueChange(optionValue);
-      closeMenu();
-    };
-
-    const handleOverlayPress = () => {
-      closeMenu();
-    };
-
-    // Close on outside press
-    useEffect(() => {
-      const handleKeyDown = (event: any) => {
-        if (event.key === 'Escape' || event.key === 'Backspace') {
-          closeMenu();
-        }
-      };
-
-      if (Platform.OS === 'android') {
-        const backHandler = require('react-native').BackHandler;
-        backHandler.addEventListener('hardwareBackPress', closeMenu);
-        return () => backHandler.removeEventListener('hardwareBackPress', closeMenu);
-      }
-    }, []);
-
-    const selectedOption = options.find(opt => isSelected(opt.value));
-    const displayValue = selectedOption?.label || placeholder;
-
-    const borderColor = error
-      ? theme.semanticColors.borderError
-      : focused || isOpen
-      ? theme.semanticColors.borderFocus
-      : theme.semanticColors.borderSubtle;
-
-    const triggerBg = disabled ? theme.semanticColors.surfaceOverlay : 'transparent';
-
-    return (
-      <Box style={style} testID={testID ? `${testID}-container` : undefined}>
-        {label && (
-          <Text variant="labelSmall" style={[{ marginBottom: theme.spacing.xs }, labelStyle]}>
-            {label}
-            {required && <Text variant="labelSmall" style={{ color: theme.semanticColors.status.error, marginLeft: 4 }}>✱</Text>}
-          </Text>
-        )}
-
-        <TouchableOpacity
-          ref={dropdownRef}
-          style={[
-            {
-              flexDirection: 'row',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              paddingHorizontal: theme.spacing.md,
-              paddingVertical: theme.spacing.sm,
-              backgroundColor: triggerBg,
-              borderWidth: theme.borderWidth.thin,
-              borderColor,
-              borderRadius: theme.borderRadius.md,
-              minHeight: theme.heights.inputMD,
-            },
-            triggerStyle,
-          ]}
-          onPress={openMenu}
-          disabled={disabled}
-          accessibilityRole="combobox"
-          accessibilityState={{ expanded: isOpen, disabled }}
-          accessibilityLabel={accessibilityLabel || label}
-          testID={testID}
-        >
-          <Text
-            variant={selectedOption ? 'body' : 'body'}
-            style={[
-              {
-                color: selectedOption ? theme.semanticColors.textPrimary : theme.semanticColors.textMuted,
-                flex: 1,
-              },
-              textStyle,
-            ]}
-            numberOfLines={1}
-          >
-            {displayValue}
-          </Text>
-          <Animated.View style={animatedChevronStyle}>
-            <Icon name="chevron-down" size="sm" color={disabled ? 'textDisabled' : 'textTertiary'} />
-          </Animated.View>
-        </TouchableOpacity>
-
-        {isOpen && !shouldUseBottomSheet && (
-          <Animated.View
-            style={[
-              animatedMenuStyle,
-              {
-                position: 'absolute',
-                top: '100%',
-                left: 0,
-                right: 0,
-                marginTop: theme.spacing.xs,
-                backgroundColor: theme.semanticColors.surface,
-                borderWidth: theme.borderWidth.thin,
-                borderColor: theme.semanticColors.borderDefault,
-                borderRadius: theme.borderRadius.lg,
-                maxHeight,
-                zIndex: theme.zIndex.dropdown,
-                shadowColor: theme.semanticColors.shadow,
-                shadowOffset: { width: 0, height: 4 },
-                shadowOpacity: 0.3,
-                shadowRadius: 8,
-                elevation: 8,
-              },
-            ]}
-          >
-            <Box
-              style={{ maxHeight }}
-              overflow="hidden"
-            >
-              {options.map((option, index) => (
-                <TouchableOpacity
-                  key={String(option.value)}
-                  style={{
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    paddingHorizontal: theme.spacing.md,
-                    paddingVertical: theme.spacing.sm,
-                    backgroundColor: isSelected(option.value)
-                      ? theme.semanticColors.brandPrimary + '20'
-                      : 'transparent',
-                    borderBottomWidth: index < options.length - 1 ? theme.borderWidth.hairline : 0,
-                    borderBottomColor: theme.semanticColors.borderSubtle,
-                  }}
-                  onPress={() => !option.disabled && handleOptionPress(option.value)}
-                  disabled={option.disabled}
-                  accessibilityRole="menuitem"
-                  accessibilityState={{ selected: isSelected(option.value), disabled: option.disabled }}
-                >
-                  {option.icon && (
-                    <Box style={{ marginRight: theme.spacing.sm, width: 24, alignItems: 'center' }}>
-                      {option.icon}
-                    </Box>
-                  )}
-                  <Box flex={1}>
-                    <Text
-                      variant="body"
-                      style={{
-                        color: option.disabled
-                          ? theme.semanticColors.textDisabled
-                          : isSelected(option.value)
-                          ? theme.semanticColors.brandPrimary
-                          : theme.semanticColors.textPrimary,
-                        fontWeight: isSelected(option.value) ? '600' : '400',
-                      }}
-                    >
-                      {option.label}
-                    </Text>
-                    {option.description && (
-                      <Text
-                        variant="bodyXSmall"
-                        style={{ color: theme.semanticColors.textMuted, marginTop: 2 }}
-                      >
-                        {option.description}
-                      </Text>
-                    )}
-                  </Box>
-                  {isSelected(option.value) && (
-                    <Icon name="check" size="sm" color="brandPrimary" />
-                  )}
-                </TouchableOpacity>
-              ))}
-            </Box>
-          </Animated.View>
-        )}
-
-        {isOpen && shouldUseBottomSheet && (
-          <BottomSheetDropdown
-            isOpen={isOpen}
-            onClose={closeMenu}
-            options={options}
-            value={value}
-            onValueChange={handleOptionPress}
-            placeholder={placeholder}
-            testID={testID}
-            renderOption={renderOption}
-          />
-        )}
-
-        {(error || helperText) && (
-          <Text
-            variant="bodyXSmall"
-            style={[
-              {
-                color: error
-                  ? theme.semanticColors.status.error
-                  : theme.semanticColors.textMuted,
-                marginTop: theme.spacing.xs,
-              },
-              error ? errorStyle : helperTextStyle,
-            ]}
-          >
-            {error || helperText}
-          </Text>
-        )}
-      </Box>
-    );
-  }
-
-export const Dropdown = DropdownComponent;
-
-// Bottom Sheet Dropdown Component
-interface BottomSheetDropdownProps<T = string> {
-  isOpen: boolean;
-  onClose: () => void;
-  options: DropdownOption<T>[];
-  value: T | null;
-  onValueChange: (value: T) => void;
-  placeholder: string;
-  testID?: string;
-  renderOption?: (option: DropdownOption<T>, isSelected: boolean) => React.ReactNode;
-}
-
-const BottomSheetDropdown = <T = string>({
-  isOpen,
-  onClose,
-  options,
-  value,
-  onValueChange,
-  placeholder,
-  testID,
-  renderOption,
-}: BottomSheetDropdownProps<T>) => {
+function DropdownComponent<T = string>(
+  {
+    value,
+    options,
+    onValueChange,
+    placeholder = 'Select...',
+    label,
+    error,
+    helperText,
+    disabled = false,
+    required = false,
+    maxHeight = 360,
+    style,
+    triggerStyle,
+    textStyle,
+    labelStyle,
+    errorStyle,
+    helperTextStyle,
+    testID,
+    accessibilityLabel,
+    renderOption,
+  }: DropdownProps<T>,
+  _ref: React.ForwardedRef<any>
+) {
   const theme = Theme as any;
-  const [height, setHeight] = useState(0);
+  const insets = useSafeAreaInsets();
+  const [isOpen, setIsOpen] = useState(false);
 
-  const translateY = useSharedValue(theme.heights.buttonLG * 2);
-  const overlayOpacity = useSharedValue(0);
+  const sheetTranslateY = useSharedValue(240);
+  const chevronRotate = useSharedValue(0);
 
   const animatedSheetStyle = useAnimatedStyle(() => ({
-    transform: [{ translateY: translateY.value }],
+    transform: [{ translateY: sheetTranslateY.value }],
   }));
 
-  const animatedOverlayStyle = useAnimatedStyle(() => ({
-    opacity: overlayOpacity.value,
+  const animatedChevronStyle = useAnimatedStyle(() => ({
+    transform: [{ rotate: `${chevronRotate.value}deg` }],
   }));
 
   useEffect(() => {
     if (isOpen) {
-      overlayOpacity.value = withTiming(1, { duration: AnimationPresets.bottomSheetEnter.overlayDuration });
-      translateY.value = withSpring(0, AnimationPresets.bottomSheetEnter);
+      sheetTranslateY.value = 240;
+      sheetTranslateY.value = withSpring(0, AnimationPresets.bottomSheetEnter);
+      chevronRotate.value = withTiming(180, { duration: 180 });
     } else {
-      overlayOpacity.value = withTiming(0, { duration: AnimationPresets.bottomSheetExit.overlayDuration });
-      translateY.value = withSpring(theme.heights.buttonLG * 2, AnimationPresets.bottomSheetExit);
-      setTimeout(onClose, AnimationPresets.bottomSheetExit.duration);
+      chevronRotate.value = withTiming(0, { duration: 180 });
     }
-  }, [isOpen]);
-
-  if (!isOpen && translateY.value > 0) return null;
+  }, [isOpen, sheetTranslateY, chevronRotate]);
 
   const isSelected = (optionValue: T) => value !== null && value === optionValue;
+  const selectedOption = options.find((opt) => isSelected(opt.value));
+  const displayValue = selectedOption?.label || placeholder;
+
+  const openMenu = () => {
+    if (disabled) return;
+    Keyboard.dismiss();
+    setIsOpen(true);
+  };
+
+  const closeMenu = () => {
+    setIsOpen(false);
+  };
+
+  const handleOptionPress = (optionValue: T) => {
+    onValueChange(optionValue);
+    closeMenu();
+  };
 
   return (
-    <Animated.View
-      style={animatedOverlayStyle}
-      pointerEvents={isOpen ? 'auto' : 'none'}
-    >
-      <TouchableOpacity
-        style={{
-          position: 'absolute',
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          backgroundColor: theme.semanticColors.overlay,
-        }}
-        onPress={onClose}
-        importantForAccessibility="no-hide-descendants"
-      />
-      <Animated.View
-        style={[
-          animatedSheetStyle,
-          {
-            position: 'absolute',
-            bottom: 0,
-            left: 0,
-            right: 0,
-            backgroundColor: theme.semanticColors.surface,
-            borderTopLeftRadius: theme.borderRadius.xxl,
-            borderTopRightRadius: theme.borderRadius.xxl,
-            maxHeight: '80%',
-            zIndex: theme.zIndex.bottomSheet,
-            shadowColor: theme.semanticColors.shadowStrong,
-            shadowOffset: { width: 0, height: -4 },
-            shadowOpacity: 0.4,
-            shadowRadius: 16,
-            elevation: 16,
-          },
-        ]}
-        onLayout={e => setHeight(e.nativeEvent.layout.height)}
-      >
-        {/* Drag handle */}
-        <Box align="center" py={theme.spacing.sm}>
-          <Box
-            w={40}
-            h={4}
-            rounded="round"
-            bg="borderDefault"
-          />
-        </Box>
-
-        {/* Title */}
-        <Box px={theme.spacing.lg} pb={theme.spacing.md}>
-          <Text variant="sectionHeading" style={{ color: theme.semanticColors.textPrimary }}>
-            {placeholder}
+    <Box style={style} testID={testID}>
+      {label ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: theme.spacing.xs }}>
+          <Text
+            variant="label"
+            style={[
+              { color: error ? theme.semanticColors.status.error : theme.semanticColors.textSecondary },
+              labelStyle,
+            ]}
+          >
+            {label}
           </Text>
-        </Box>
+          {required ? (
+            <Text variant="label" style={{ color: theme.semanticColors.status.error, marginLeft: 4 }}>
+              *
+            </Text>
+          ) : null}
+        </View>
+      ) : null}
 
-        {/* Options */}
-        <Box style={{ maxHeight: height - 120, flex: 1 }}>
-          {options.map((option, index) => (
-            <TouchableOpacity
-              key={String(option.value)}
+      <TouchableOpacity
+        style={[
+          {
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            minHeight: theme.heights.inputMD,
+            paddingHorizontal: theme.spacing.md,
+            paddingVertical: theme.spacing.sm,
+            backgroundColor: theme.semanticColors.surface,
+            borderRadius: theme.borderRadius.md,
+            borderWidth: theme.borderWidth.thin,
+            borderColor: error
+              ? theme.semanticColors.status.error
+              : isOpen
+              ? theme.semanticColors.brandPrimary
+              : theme.semanticColors.borderDefault,
+            opacity: disabled ? 0.5 : 1,
+          },
+          triggerStyle,
+        ]}
+        onPress={openMenu}
+        disabled={disabled}
+        activeOpacity={0.75}
+        accessibilityRole="button"
+        accessibilityLabel={accessibilityLabel || label}
+        accessibilityState={{ expanded: isOpen, disabled }}
+        testID={testID ? `${testID}-trigger` : undefined}
+      >
+        <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', marginRight: theme.spacing.sm }}>
+          {selectedOption?.icon ? (
+            <View style={{ marginRight: theme.spacing.sm }}>{selectedOption.icon}</View>
+          ) : null}
+          <Text
+            variant="body"
+            numberOfLines={1}
+            style={[
+              {
+                color: selectedOption
+                  ? theme.semanticColors.textPrimary
+                  : theme.semanticColors.textMuted,
+              },
+              textStyle,
+            ]}
+          >
+            {displayValue}
+          </Text>
+        </View>
+
+        <Animated.View style={animatedChevronStyle}>
+          <Icon
+            name="chevron-down"
+            size={18}
+            color={error ? theme.semanticColors.status.error : theme.semanticColors.textSecondary}
+          />
+        </Animated.View>
+      </TouchableOpacity>
+
+      {error ? (
+        <Text
+          variant="bodyXSmall"
+          style={[{ color: theme.semanticColors.status.error, marginTop: theme.spacing.xs }, errorStyle]}
+        >
+          {error}
+        </Text>
+      ) : null}
+
+      {helperText && !error ? (
+        <Text
+          variant="bodyXSmall"
+          style={[{ color: theme.semanticColors.textMuted, marginTop: theme.spacing.xs }, helperTextStyle]}
+        >
+          {helperText}
+        </Text>
+      ) : null}
+
+      <Modal
+        visible={isOpen}
+        transparent
+        animationType="fade"
+        statusBarTranslucent
+        onRequestClose={closeMenu}
+      >
+        <View style={{ flex: 1, justifyContent: 'flex-end' }}>
+          <Pressable
+            style={{
+              position: 'absolute',
+              top: 0,
+              left: 0,
+              right: 0,
+              bottom: 0,
+              backgroundColor: theme.semanticColors.overlay,
+            }}
+            onPress={closeMenu}
+          />
+
+          <Animated.View
+            style={[
+              animatedSheetStyle,
+              {
+                backgroundColor: theme.semanticColors.surface,
+                borderTopLeftRadius: theme.borderRadius.xl,
+                borderTopRightRadius: theme.borderRadius.xl,
+                borderTopWidth: theme.borderWidth.hairline,
+                borderTopColor: theme.semanticColors.borderDefault,
+                paddingBottom: Math.max(insets.bottom, theme.spacing.md),
+                maxHeight: '72%',
+              },
+            ]}
+          >
+            <View style={{ alignItems: 'center', paddingVertical: theme.spacing.sm }}>
+              <View
+                style={{
+                  width: 36,
+                  height: 4,
+                  borderRadius: 2,
+                  backgroundColor: theme.semanticColors.borderDefault,
+                }}
+              />
+            </View>
+
+            <View
               style={{
                 flexDirection: 'row',
                 alignItems: 'center',
+                justifyContent: 'space-between',
                 paddingHorizontal: theme.spacing.lg,
-                paddingVertical: theme.spacing.md,
-                backgroundColor: isSelected(option.value)
-                  ? theme.semanticColors.brandPrimary + '15'
-                  : 'transparent',
+                paddingBottom: theme.spacing.md,
+                borderBottomWidth: theme.borderWidth.hairline,
+                borderBottomColor: theme.semanticColors.borderSubtle,
               }}
-              onPress={() => !option.disabled && onValueChange(option.value)}
-              disabled={option.disabled}
-              accessibilityRole="menuitem"
-              accessibilityState={{ selected: isSelected(option.value), disabled: option.disabled }}
             >
-              {renderOption ? (
-                renderOption(option, isSelected(option.value))
-              ) : (
-                <>
-                  {option.icon && (
-                    <Box style={{ marginRight: theme.spacing.md, width: 28, alignItems: 'center' }}>
-                      {option.icon}
-                    </Box>
-                  )}
-                  <Box flex={1}>
-                    <Text
-                      variant="body"
-                      style={{
-                        color: option.disabled
-                          ? theme.semanticColors.textDisabled
-                          : isSelected(option.value)
-                          ? theme.semanticColors.brandPrimary
-                          : theme.semanticColors.textPrimary,
-                        fontWeight: isSelected(option.value) ? '600' : '400',
-                      }}
-                    >
-                      {option.label}
-                    </Text>
-                    {option.description && (
-                      <Text
-                        variant="bodySmall"
-                        style={{ color: theme.semanticColors.textMuted, marginTop: 2 }}
-                      >
-                        {option.description}
-                      </Text>
+              <Text variant="sectionHeadingSmall" color="textPrimary">
+                {label || placeholder}
+              </Text>
+              <TouchableOpacity
+                onPress={closeMenu}
+                hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+                accessibilityLabel="Close menu"
+              >
+                <Icon name="close" size={20} color="textSecondary" />
+              </TouchableOpacity>
+            </View>
+
+            <ScrollView
+              style={{ maxHeight }}
+              bounces={false}
+              showsVerticalScrollIndicator={false}
+              keyboardShouldPersistTaps="handled"
+            >
+              {options.map((option, index) => {
+                const selected = isSelected(option.value);
+                return (
+                  <TouchableOpacity
+                    key={String(option.value)}
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      paddingHorizontal: theme.spacing.lg,
+                      paddingVertical: theme.spacing.md,
+                      minHeight: 52,
+                      backgroundColor: selected
+                        ? theme.semanticColors.brandPrimary + '16'
+                        : 'transparent',
+                      borderBottomWidth: index < options.length - 1 ? theme.borderWidth.hairline : 0,
+                      borderBottomColor: theme.semanticColors.borderSubtle,
+                      opacity: option.disabled ? 0.45 : 1,
+                    }}
+                    onPress={() => !option.disabled && handleOptionPress(option.value)}
+                    disabled={option.disabled}
+                    activeOpacity={0.7}
+                    accessibilityRole="menuitem"
+                    accessibilityState={{ selected, disabled: option.disabled }}
+                    testID={testID ? `${testID}-option-${String(option.value)}` : undefined}
+                  >
+                    {renderOption ? (
+                      renderOption(option, selected)
+                    ) : (
+                      <>
+                        {option.icon ? (
+                          <View style={{ marginRight: theme.spacing.md, width: 24, alignItems: 'center' }}>
+                            {option.icon}
+                          </View>
+                        ) : null}
+                        <View style={{ flex: 1, marginRight: theme.spacing.sm }}>
+                          <Text
+                            variant="body"
+                            style={{
+                              color: selected
+                                ? theme.semanticColors.brandPrimary
+                                : theme.semanticColors.textPrimary,
+                              fontWeight: selected ? '600' : '400',
+                            }}
+                          >
+                            {option.label}
+                          </Text>
+                          {option.description ? (
+                            <Text
+                              variant="bodyXSmall"
+                              style={{ color: theme.semanticColors.textMuted, marginTop: 2 }}
+                            >
+                              {option.description}
+                            </Text>
+                          ) : null}
+                        </View>
+                        {selected ? (
+                          <Icon name="check" size={18} color="brandPrimary" />
+                        ) : null}
+                      </>
                     )}
-                  </Box>
-                  {isSelected(option.value) && (
-                    <Icon name="check" size="md" color="brandPrimary" />
-                  )}
-                </>
-              )}
-            </TouchableOpacity>
-          ))}
-        </Box>
-      </Animated.View>
-    </Animated.View>
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
+          </Animated.View>
+        </View>
+      </Modal>
+    </Box>
   );
-};
+}
+
+export const Dropdown = forwardRef(DropdownComponent) as <T = string>(
+  props: DropdownProps<T> & { ref?: React.Ref<any> }
+) => React.ReactElement;
 
 export default Dropdown;

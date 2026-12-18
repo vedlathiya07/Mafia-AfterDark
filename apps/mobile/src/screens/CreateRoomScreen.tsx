@@ -1,34 +1,61 @@
 /**
  * Mafia: After Dark - Create Room Screen
- * Fast and straightforward room creation
+ * Clean editorial configuration layout without nested card clutter.
  */
 
-import React, { useState, useEffect } from 'react';
-import { View, ScrollView, Keyboard, TouchableOpacity } from 'react-native';
+import React, { useState, useEffect, useRef } from 'react';
+import { View, Keyboard, TouchableOpacity } from 'react-native';
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
   withTiming,
   withSpring,
-  Easing,
 } from 'react-native-reanimated';
-import { Box, Text, Input, Button, Icon, Dropdown, Switch, Card } from '../components/primitives';
-import { Theme, AnimationPresets, Easings } from '../theme';
-import { useNavigation, useRoute } from '@react-navigation/native';
+import { useNavigation } from '@react-navigation/native';
+import {
+  Text,
+  Input,
+  Button,
+  Icon,
+  Dropdown,
+  Switch,
+  ScreenContainer,
+  QuantitySelector,
+} from '../components/primitives';
+import { Theme, Easings } from '../theme';
 import { socketService } from '../services/socketService';
 import { useProfileStore } from '../store/profileStore';
-import { RoomSettings, GameMode } from '@mafia-after-dark/shared';
+import { RoomSettings, GameMode, SpectatorLevel } from '@mafia-after-dark/shared';
 
-const GAME_MODES: { value: GameMode; label: string; description: string; complexity: string }[] = [
-  { value: 'classic', label: 'Classic Mafia', description: 'Balanced standard game with all roles', complexity: 'Standard' },
-  { value: 'quick', label: 'Quick Match', description: 'Fast-paced 5-7 player game', complexity: 'Simple' },
-  { value: 'mystery', label: 'Mystery Mode', description: 'Roles hidden until revealed', complexity: 'Moderate' },
-  { value: 'advanced', label: 'Advanced Mode', description: 'Full role set with complex interactions', complexity: 'Complex' },
-  { value: 'chaos', label: 'Chaos Mode', description: 'Maximum roles, unpredictable gameplay', complexity: 'Chaotic' },
-  { value: 'custom', label: 'Custom Mode', description: 'Build your own role configuration', complexity: 'Custom' },
+const GAME_MODES: { value: GameMode; label: string; description: string }[] = [
+  { value: 'classic', label: 'Classic Mafia', description: 'Balanced standard game with core Town, Mafia & Neutral roles' },
+  { value: 'quick', label: 'Quick Match', description: 'Fast-paced 5–7 player session with shorter phases' },
+  { value: 'mystery', label: 'Mystery Mode', description: 'Hidden role composition until elimination reveals' },
+  { value: 'advanced', label: 'Advanced Mode', description: 'Full 11-role pool with tactical counter-play' },
+  { value: 'chaos', label: 'Chaos Mode', description: 'High-variance special roles and unpredictable nights' },
+  { value: 'custom', label: 'Custom Mode', description: 'Configure exact role counts in the lobby' },
 ];
 
-const PLAYER_COUNTS = [5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15];
+const ROLE_REVEAL_OPTIONS: { value: 'all' | 'faction' | 'none'; label: string; description: string }[] = [
+  { value: 'faction', label: 'Faction Only', description: 'Reveal whether eliminated players were Town, Mafia, or Neutral' },
+  { value: 'all', label: 'Full Role', description: 'Reveal exact role on elimination' },
+  { value: 'none', label: 'Hidden', description: 'Keep eliminated players’ identities secret' },
+];
+
+const SPECTATOR_OPTIONS: { value: SpectatorLevel; label: string; description: string }[] = [
+  { value: 'limited', label: 'Limited', description: 'Spectators follow public phases without hidden night info' },
+  { value: 'full', label: 'Full Observer', description: 'Spectators can view all roles and night activity' },
+  { value: 'none', label: 'Disabled', description: 'Eliminated players cannot observe private channels' },
+];
+
+const DURATION_OPTIONS = [
+  { value: 30, label: '30 seconds' },
+  { value: 45, label: '45 seconds' },
+  { value: 60, label: '60 seconds' },
+  { value: 90, label: '90 seconds' },
+  { value: 120, label: '2 minutes' },
+  { value: 180, label: '3 minutes' },
+];
 
 export function CreateRoomScreen(): React.ReactElement {
   const navigation = useNavigation();
@@ -38,13 +65,17 @@ export function CreateRoomScreen(): React.ReactElement {
   const [nightDuration, setNightDuration] = useState(60);
   const [discussionDuration, setDiscussionDuration] = useState(120);
   const [votingDuration, setVotingDuration] = useState(60);
+  const [roleReveal, setRoleReveal] = useState<'all' | 'faction' | 'none'>('faction');
+  const [spectatorLevel, setSpectatorLevel] = useState<SpectatorLevel>('limited');
   const [randomEvents, setRandomEvents] = useState(false);
   const [secretMissions, setSecretMissions] = useState(false);
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [creating, setCreating] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const isSubmittingRef = useRef(false);
 
   const formOpacity = useSharedValue(0);
-  const formTranslateY = useSharedValue(30);
+  const formTranslateY = useSharedValue(16);
 
   const animatedStyle = useAnimatedStyle(() => ({
     opacity: formOpacity.value,
@@ -52,27 +83,34 @@ export function CreateRoomScreen(): React.ReactElement {
   }));
 
   useEffect(() => {
-    formOpacity.value = withTiming(1, { duration: 600, easing: Easings.smoothOut });
-    formTranslateY.value = withSpring(0, { damping: 18, stiffness: 150 });
+    formOpacity.value = withTiming(1, { duration: 350, easing: Easings.smoothOut });
+    formTranslateY.value = withSpring(0, { damping: 20, stiffness: 180 });
 
     const unsubCreated = socketService.on('room:created', ({ room }) => {
+      isSubmittingRef.current = false;
       setCreating(false);
+      setErrorMessage(null);
       navigation.navigate('Lobby', { roomCode: room.code });
     });
 
-    const unsubError = socketService.on('room:error', () => {
+    const unsubError = socketService.on('room:error', (payload) => {
+      isSubmittingRef.current = false;
       setCreating(false);
+      setErrorMessage(payload?.message || 'Unable to create room. Please try again.');
     });
 
     return () => {
       unsubCreated();
       unsubError();
     };
-  }, [navigation]);
+  }, [navigation, formOpacity, formTranslateY]);
 
   const handleCreate = async () => {
+    if (isSubmittingRef.current || creating) return;
     Keyboard.dismiss();
+    isSubmittingRef.current = true;
     setCreating(true);
+    setErrorMessage(null);
 
     const settings: Partial<RoomSettings> = {
       gameMode,
@@ -82,8 +120,8 @@ export function CreateRoomScreen(): React.ReactElement {
       discussionDuration,
       votingDuration,
       revoteDuration: 30,
-      roleReveal: 'faction',
-      spectatorLevel: 'limited',
+      roleReveal,
+      spectatorLevel,
       voicePermissions: {
         lobby: 'public',
         roleReveal: 'restricted',
@@ -102,164 +140,331 @@ export function CreateRoomScreen(): React.ReactElement {
     try {
       await socketService.connect();
       const profile = useProfileStore.getState().profile;
-      const nickname = profile?.nickname || `Host_${Math.random().toString(36).slice(2, 6)}`;
-      socketService.createRoom(settings, nickname, profile?.avatar);
+      const trimmedRoom = roomName.trim();
+      const nickname =
+        profile?.nickname?.trim() || `Host_${Math.random().toString(36).slice(2, 6)}`;
+      socketService.createRoom(
+        {
+          ...settings,
+          ...(trimmedRoom ? { roomName: trimmedRoom } : {}),
+        } as Partial<RoomSettings>,
+        nickname,
+        profile?.avatar
+      );
     } catch (error) {
-      console.error('Failed to create room:', error);
+      isSubmittingRef.current = false;
       setCreating(false);
+      setErrorMessage(
+        error instanceof Error
+          ? `Connection failed: ${error.message}`
+          : 'Could not reach game server. Check your server URL in Settings.'
+      );
     }
   };
 
+  const selectedModeMeta = GAME_MODES.find((m) => m.value === gameMode);
+
   return (
-    <View style={{ flex: 1, backgroundColor: Theme.semanticColors.background }}>
-      <Box style={{ flex: 1, paddingHorizontal: Theme.spacing.xl, paddingVertical: Theme.spacing.xl }}>
-        {/* Header */}
-        <Box style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: Theme.spacing.xl }}>
-          <Box style={{ flexDirection: 'row', alignItems: 'center', gap: Theme.spacing.md }}>
-            <TouchableOpacity onPress={() => navigation.goBack()}>
-              <Box w={44} h={44} rounded="round" bg="surfaceElevated" align="center" justify="center">
-                <Icon name="chevron-left" size="lg" color="textPrimary" />
-              </Box>
-            </TouchableOpacity>
-            <Box>
-              <Text variant="screenTitle" style={{ color: Theme.semanticColors.textPrimary }}>
-                Create Room
-              </Text>
-              <Text variant="labelSmall" style={{ color: Theme.semanticColors.textMuted }}>
-                Set up your game
-              </Text>
-            </Box>
-          </Box>
-        </Box>
-
-        <Animated.View style={animatedStyle}>
-          <ScrollView
-            showsVerticalScrollIndicator={false}
-            contentContainerStyle={{ gap: Theme.spacing.xl }}
-            keyboardShouldPersistTaps="handled"
+    <ScreenContainer
+      scroll
+      header={
+        <View
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            paddingHorizontal: Theme.spacing.lg,
+            paddingVertical: Theme.spacing.md,
+            borderBottomWidth: Theme.borderWidth.hairline,
+            borderBottomColor: Theme.semanticColors.borderSubtle,
+          }}
+        >
+          <TouchableOpacity
+            onPress={() => navigation.goBack()}
+            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+            style={{
+              width: 44,
+              height: 44,
+              alignItems: 'center',
+              justifyContent: 'center',
+              marginRight: Theme.spacing.sm,
+            }}
+            accessibilityLabel="Back"
           >
-            {/* Room name */}
-            <Card variant="elevated" style={{ padding: Theme.spacing.lg }}>
-              <Text variant="sectionHeading" style={{ marginBottom: Theme.spacing.lg, color: Theme.semanticColors.textPrimary }}>
-                Room Identity
+            <Icon name="arrow-left" size={22} color="textPrimary" />
+          </TouchableOpacity>
+          <View style={{ flex: 1 }}>
+            <Text variant="screenTitleSmall" color="textPrimary">
+              Create Room
+            </Text>
+            <Text variant="bodySmall" color="textSecondary">
+              Configure your gathering before inviting players
+            </Text>
+          </View>
+        </View>
+      }
+      footer={
+        <View
+          style={{
+            paddingHorizontal: Theme.spacing.lg,
+            paddingTop: Theme.spacing.md,
+            paddingBottom: Theme.spacing.sm,
+            borderTopWidth: Theme.borderWidth.hairline,
+            borderTopColor: Theme.semanticColors.borderDefault,
+            backgroundColor: Theme.semanticColors.background,
+          }}
+        >
+          <View
+            style={{
+              flexDirection: 'row',
+              justifyContent: 'space-between',
+              marginBottom: Theme.spacing.sm,
+            }}
+          >
+            <Text variant="bodySmall" color="textSecondary">
+              {selectedModeMeta?.label} • {playerCount} players
+            </Text>
+            <Text variant="bodySmall" color="brandPrimary">
+              {nightDuration}s / {discussionDuration}s / {votingDuration}s
+            </Text>
+          </View>
+          <Button
+            variant="primary"
+            size="lg"
+            fullWidth
+            label={creating ? 'Creating Room...' : 'Create Room'}
+            loading={creating}
+            onPress={handleCreate}
+            disabled={creating}
+            testID="create-room-submit"
+          />
+        </View>
+      }
+    >
+      <Animated.View style={[animatedStyle, { gap: Theme.spacing.lg }]}>
+        {errorMessage ? (
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              padding: Theme.spacing.md,
+              borderRadius: Theme.borderRadius.md,
+              backgroundColor: Theme.semanticColors.status.error + '1F',
+              borderWidth: Theme.borderWidth.thin,
+              borderColor: Theme.semanticColors.status.error,
+              gap: Theme.spacing.sm,
+            }}
+          >
+            <Icon name="alert-circle" size={18} color={Theme.semanticColors.status.error} />
+            <Text variant="bodySmall" style={{ flex: 1, color: Theme.semanticColors.textPrimary }}>
+              {errorMessage}
+            </Text>
+          </View>
+        ) : null}
+
+        {/* Room Identity */}
+        <View
+          style={{
+            paddingBottom: Theme.spacing.lg,
+            borderBottomWidth: Theme.borderWidth.hairline,
+            borderBottomColor: Theme.semanticColors.borderSubtle,
+          }}
+        >
+          <Input
+            label="Room Name (Optional)"
+            placeholder="Midnight Parlour"
+            value={roomName}
+            onChangeText={setRoomName}
+            maxLength={32}
+            testID="create-room-name-input"
+          />
+        </View>
+
+        {/* Core Match Configuration */}
+        <View
+          style={{
+            gap: Theme.spacing.lg,
+            paddingBottom: Theme.spacing.lg,
+            borderBottomWidth: Theme.borderWidth.hairline,
+            borderBottomColor: Theme.semanticColors.borderSubtle,
+          }}
+        >
+          <Dropdown
+            label="Game Mode"
+            value={gameMode}
+            options={GAME_MODES}
+            onValueChange={(val) => {
+              if (val) setGameMode(val);
+            }}
+            helperText={selectedModeMeta?.description}
+            testID="create-room-mode-dropdown"
+          />
+
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              paddingVertical: Theme.spacing.xs,
+            }}
+          >
+            <View style={{ flex: 1, marginRight: Theme.spacing.md }}>
+              <Text variant="label" color="textPrimary">
+                Maximum Players
               </Text>
-              <Input
-                label="Room Name (Optional)"
-                placeholder="Midnight Meeting"
-                value={roomName}
-                onChangeText={setRoomName}
-                maxLength={30}
-              />
-            </Card>
-
-            {/* Game mode selection */}
-            <Card variant="elevated" style={{ padding: Theme.spacing.lg }}>
-              <Text variant="sectionHeading" style={{ marginBottom: Theme.spacing.lg, color: Theme.semanticColors.textPrimary }}>
-                Game Mode
+              <Text variant="bodyXSmall" color="textMuted" style={{ marginTop: 2 }}>
+                Supports 5 to 16 players
               </Text>
-              <Dropdown<GameMode>
-                value={gameMode}
-                options={GAME_MODES.map(m => ({
-                  value: m.value,
-                  label: m.label,
-                  description: `${m.description} • ${m.complexity}`,
-                }))}
-                onValueChange={(value) => value !== null && setGameMode(value)}
-                placeholder="Select game mode"
-              />
-              {GAME_MODES.find(m => m.value === gameMode) && (
-                <Box style={{ marginTop: Theme.spacing.md, padding: Theme.spacing.md, backgroundColor: Theme.semanticColors.surfaceOverlay, borderRadius: Theme.borderRadius.md }}>
-                  <Text variant="bodySmall" style={{ color: Theme.semanticColors.textSecondary }}>
-                    {GAME_MODES.find(m => m.value === gameMode)!.description}
-                  </Text>
-                </Box>
-              )}
-            </Card>
-
-            {/* Player count */}
-            <Card variant="elevated" style={{ padding: Theme.spacing.lg }}>
-              <Text variant="sectionHeading" style={{ marginBottom: Theme.spacing.lg, color: Theme.semanticColors.textPrimary }}>
-                Players
-              </Text>
-              <Dropdown<number>
-                value={playerCount}
-                options={PLAYER_COUNTS.map(p => ({ value: p, label: `${p} players` }))}
-                onValueChange={(value) => value !== null && setPlayerCount(value)}
-                placeholder="Select player count"
-              />
-            </Card>
-
-            {/* Advanced settings toggle */}
-            <Box style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-              <Text variant="sectionHeading" style={{ color: Theme.semanticColors.textPrimary }}>
-                Advanced Settings
-              </Text>
-              <Button
-                variant="ghost"
-                size="sm"
-                label={showAdvanced ? 'Hide' : 'Show'}
-                icon={<Icon name={showAdvanced ? 'chevron-up' : 'chevron-down'} size="sm" color="brandPrimary" />}
-                onPress={() => setShowAdvanced(!showAdvanced)}
-              />
-            </Box>
-
-            {showAdvanced && (
-              <Card variant="outlined" style={{ padding: Theme.spacing.lg }}>
-                <Box style={{ gap: Theme.spacing.lg }}>
-                  <Input
-                    label="Night Duration (seconds)"
-                    placeholder="60"
-                    value={nightDuration.toString()}
-                    onChangeText={v => setNightDuration(Math.max(15, Math.min(300, parseInt(v) || 60)))}
-                    keyboardType="numeric"
-                  />
-                  <Input
-                    label="Discussion Duration (seconds)"
-                    placeholder="120"
-                    value={discussionDuration.toString()}
-                    onChangeText={v => setDiscussionDuration(Math.max(30, Math.min(600, parseInt(v) || 120)))}
-                    keyboardType="numeric"
-                  />
-                  <Input
-                    label="Voting Duration (seconds)"
-                    placeholder="60"
-                    value={votingDuration.toString()}
-                    onChangeText={v => setVotingDuration(Math.max(15, Math.min(180, parseInt(v) || 60)))}
-                    keyboardType="numeric"
-                  />
-
-                  <Box style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: Theme.spacing.sm }}>
-                    <Box>
-                      <Text variant="body" style={{ color: Theme.semanticColors.textPrimary }}>Random Events</Text>
-                      <Text variant="bodySmall" style={{ color: Theme.semanticColors.textMuted }}>Unexpected twists during gameplay</Text>
-                    </Box>
-                    <Switch value={randomEvents} onValueChange={setRandomEvents} />
-                  </Box>
-
-                  <Box style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: Theme.spacing.sm }}>
-                    <Box>
-                      <Text variant="body" style={{ color: Theme.semanticColors.textPrimary }}>Secret Missions</Text>
-                      <Text variant="bodySmall" style={{ color: Theme.semanticColors.textMuted }}>Hidden personal objectives</Text>
-                    </Box>
-                    <Switch value={secretMissions} onValueChange={setSecretMissions} />
-                  </Box>
-                </Box>
-              </Card>
-            )}
-
-            {/* Create button */}
-            <Button
-              variant="primary"
-              size="xl"
-              fullWidth
-              label="Create Room"
-              loading={creating}
-              onPress={handleCreate}
-              disabled={creating}
+            </View>
+            <QuantitySelector
+              value={playerCount}
+              min={5}
+              max={16}
+              onChange={setPlayerCount}
+              testID="create-room-player-stepper"
             />
-          </ScrollView>
-        </Animated.View>
-      </Box>
-    </View>
+          </View>
+        </View>
+
+        {/* Collapsible Advanced Settings */}
+        <View>
+          <TouchableOpacity
+            onPress={() => setShowAdvanced((prev) => !prev)}
+            activeOpacity={0.7}
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              paddingVertical: Theme.spacing.sm,
+              minHeight: 48,
+            }}
+            accessibilityRole="button"
+            accessibilityState={{ expanded: showAdvanced }}
+            testID="create-room-advanced-toggle"
+          >
+            <View>
+              <Text variant="sectionHeadingSmall" color="textPrimary">
+                Advanced Rules & Timers
+              </Text>
+              <Text variant="bodyXSmall" color="textMuted">
+                Phase durations, role reveal, spectators & twists
+              </Text>
+            </View>
+            <Icon
+              name={showAdvanced ? 'chevron-up' : 'chevron-down'}
+              size={20}
+              color="textSecondary"
+            />
+          </TouchableOpacity>
+
+          {showAdvanced ? (
+            <View style={{ gap: Theme.spacing.md, paddingTop: Theme.spacing.md }}>
+              <Dropdown
+                label="Night Phase Duration"
+                value={nightDuration}
+                options={DURATION_OPTIONS}
+                onValueChange={(val) => {
+                  if (val !== null) setNightDuration(val);
+                }}
+                testID="create-room-night-duration"
+              />
+
+              <Dropdown
+                label="Discussion Duration"
+                value={discussionDuration}
+                options={DURATION_OPTIONS}
+                onValueChange={(val) => {
+                  if (val !== null) setDiscussionDuration(val);
+                }}
+                testID="create-room-discussion-duration"
+              />
+
+              <Dropdown
+                label="Voting Duration"
+                value={votingDuration}
+                options={DURATION_OPTIONS}
+                onValueChange={(val) => {
+                  if (val !== null) setVotingDuration(val);
+                }}
+                testID="create-room-voting-duration"
+              />
+
+              <Dropdown
+                label="Elimination Role Reveal"
+                value={roleReveal}
+                options={ROLE_REVEAL_OPTIONS}
+                onValueChange={(val) => {
+                  if (val) setRoleReveal(val);
+                }}
+                testID="create-room-role-reveal"
+              />
+
+              <Dropdown
+                label="Spectator Permissions"
+                value={spectatorLevel}
+                options={SPECTATOR_OPTIONS}
+                onValueChange={(val) => {
+                  if (val) setSpectatorLevel(val);
+                }}
+                testID="create-room-spectator-level"
+              />
+
+              <View
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  paddingVertical: Theme.spacing.sm,
+                  borderTopWidth: Theme.borderWidth.hairline,
+                  borderTopColor: Theme.semanticColors.borderSubtle,
+                }}
+              >
+                <View style={{ flex: 1, marginRight: Theme.spacing.md }}>
+                  <Text variant="body" color="textPrimary">
+                    Random Events
+                  </Text>
+                  <Text variant="bodyXSmall" color="textMuted">
+                    City-wide twists that alter night or voting conditions
+                  </Text>
+                </View>
+                <Switch
+                  value={randomEvents}
+                  onValueChange={setRandomEvents}
+                  accessibilityLabel="Random Events"
+                  testID="create-room-random-events-switch"
+                />
+              </View>
+
+              <View
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  paddingVertical: Theme.spacing.sm,
+                  borderTopWidth: Theme.borderWidth.hairline,
+                  borderTopColor: Theme.semanticColors.borderSubtle,
+                }}
+              >
+                <View style={{ flex: 1, marginRight: Theme.spacing.md }}>
+                  <Text variant="body" color="textPrimary">
+                    Secret Missions
+                  </Text>
+                  <Text variant="bodyXSmall" color="textMuted">
+                    Optional secondary objectives assigned to players
+                  </Text>
+                </View>
+                <Switch
+                  value={secretMissions}
+                  onValueChange={setSecretMissions}
+                  accessibilityLabel="Secret Missions"
+                  testID="create-room-secret-missions-switch"
+                />
+              </View>
+            </View>
+          ) : null}
+        </View>
+      </Animated.View>
+    </ScreenContainer>
   );
 }
+
+export default CreateRoomScreen;

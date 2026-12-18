@@ -1,49 +1,70 @@
 /**
  * Mafia: After Dark - Role Configuration Screen
- * Configure roles for the game
+ * Compact faction-grouped role setup with live slot tracking and authoritative sync.
  */
 
-import React, { useState, useEffect } from 'react';
-import { View, FlatList, Keyboard, TouchableOpacity } from 'react-native';
+import React, { useState, useEffect, useMemo } from 'react';
+import { View, TouchableOpacity } from 'react-native';
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
   withTiming,
   withSpring,
-  Easing,
-  interpolateColor,
 } from 'react-native-reanimated';
-import { Box, Text, Button, Icon, Card, QuantitySelector, RadioGroup, Dropdown } from '../components/primitives';
-import { Theme, AnimationPresets, Easings } from '../theme';
-import { useNavigation, useRoute } from '@react-navigation/native';
-import { socketService } from '../services/socketService';
+import { useNavigation } from '@react-navigation/native';
+import {
+  Text,
+  Button,
+  Icon,
+  QuantitySelector,
+  RadioGroup,
+  ScreenContainer,
+  IconName,
+} from '../components/primitives';
+import { Theme, Easings } from '../theme';
 import { roleRegistry, ROLES } from '@mafia-after-dark/game-engine';
 import { RoleId, Faction, RoomSettings, GameMode } from '@mafia-after-dark/shared';
-import { RootStackParamList } from '../navigation/types';
-import { RouteProp } from '@react-navigation/native';
+import { useGameStore } from '../store/gameStore';
+import { socketService } from '../services/socketService';
 
-type RouteParams = RouteProp<RootStackParamList, 'RoleConfiguration'>;
-
-const FACTION_GROUPS = [
-  { faction: 'town' as Faction, label: 'Town', color: 'faction-town-primary', icon: 'shield' },
-  { faction: 'mafia' as Faction, label: 'Mafia', color: 'faction-mafia-primary', icon: 'mask' },
-  { faction: 'neutral' as Faction, label: 'Neutral', color: 'faction-neutral-primary', icon: 'target-account' },
+const FACTION_GROUPS: { faction: Faction; label: string; icon: IconName }[] = [
+  { faction: 'town', label: 'Town Faction', icon: 'shield' },
+  { faction: 'mafia', label: 'Mafia Syndicate', icon: 'mask' },
+  { faction: 'neutral', label: 'Neutral Agents', icon: 'target' },
 ];
+
+function buildAutoCounts(targetPlayers: number, mode: GameMode): Partial<Record<RoleId, number>> {
+  const counts: Partial<Record<RoleId, number>> = {};
+  for (const role of Object.values(ROLES)) {
+    const def = roleRegistry.getDefaultCount(role.id, targetPlayers, mode);
+    if (def > 0) {
+      counts[role.id] = def;
+    }
+  }
+  return counts;
+}
 
 export function RoleConfigurationScreen(): React.ReactElement {
   const navigation = useNavigation();
-  const route = useRoute<RouteParams>();
-  const { roomCode } = route.params;
+  const currentRoom = useGameStore((s) => s.currentRoom);
+  const roomSettings = currentRoom?.settings;
 
-  const [distributionMethod, setDistributionMethod] = useState<'auto' | 'manual' | 'hybrid'>('auto');
-  const [roleCounts, setRoleCounts] = useState<Partial<Record<RoleId, number>>>({});
-  const [gameMode, setGameMode] = useState<GameMode>('classic');
-  const [playerCount, setPlayerCount] = useState(7);
-  const [valid, setValid] = useState(true);
-  const [errors, setErrors] = useState<string[]>([]);
+  const [distributionMethod, setDistributionMethod] = useState<'auto' | 'manual' | 'hybrid'>(
+    roomSettings?.gameMode === 'custom' ? 'manual' : 'auto'
+  );
+  const [gameMode] = useState<GameMode>(roomSettings?.gameMode || 'classic');
+  const [playerCount, setPlayerCount] = useState<number>(
+    roomSettings?.playerCount || roomSettings?.maxPlayers || 7
+  );
+  const [roleCounts, setRoleCounts] = useState<Partial<Record<RoleId, number>>>(() => {
+    if (roomSettings?.customRoles && Object.keys(roomSettings.customRoles).length > 0) {
+      return { ...roomSettings.customRoles };
+    }
+    return buildAutoCounts(roomSettings?.playerCount || 7, roomSettings?.gameMode || 'classic');
+  });
 
   const formOpacity = useSharedValue(0);
-  const formTranslateY = useSharedValue(30);
+  const formTranslateY = useSharedValue(16);
 
   const animatedStyle = useAnimatedStyle(() => ({
     opacity: formOpacity.value,
@@ -51,53 +72,48 @@ export function RoleConfigurationScreen(): React.ReactElement {
   }));
 
   useEffect(() => {
-    formOpacity.value = withTiming(1, { duration: 600, easing: Easings.smoothOut });
-    formTranslateY.value = withSpring(0, { damping: 18, stiffness: 150 });
+    formOpacity.value = withTiming(1, { duration: 350, easing: Easings.smoothOut });
+    formTranslateY.value = withSpring(0, { damping: 20, stiffness: 180 });
+  }, [formOpacity, formTranslateY]);
 
-    // Initialize with auto distribution
-    updateAutoDistribution();
-  }, []);
+  const totalAssigned = useMemo(
+    () => Object.values(roleCounts).reduce((sum, count) => sum + (count || 0), 0),
+    [roleCounts]
+  );
 
-  const updateAutoDistribution = () => {
-    const autoResult = roleRegistry.calculateFactionCounts(
-      Object.fromEntries(
-        Object.entries(roleRegistry.getDefaultCount).map(([k, v]) => [k, v])
-      ) as Record<RoleId, number>
-    );
-    // Simplified - would use actual distribution logic
-    const counts: Partial<Record<RoleId, number>> = {
-      citizen: Math.max(0, playerCount - 4),
-      police: 1,
-      doctor: 1,
-      mafia: Math.floor(playerCount / 3.5),
-    };
-    setRoleCounts(counts);
-    validateConfiguration();
-  };
+  const validation = useMemo(
+    () => roleRegistry.validateConfiguration(roleCounts, playerCount),
+    [roleCounts, playerCount]
+  );
 
-  const validateConfiguration = () => {
-    const validation = roleRegistry.validateConfiguration(roleCounts, playerCount);
-    setValid(validation.valid);
-    setErrors(validation.errors);
-  };
-
-  const handleRoleCountChange = (roleId: RoleId, count: number) => {
-    setRoleCounts(prev => ({ ...prev, [roleId]: count }));
-    setTimeout(validateConfiguration, 0);
+  const handleMethodChange = (method: 'auto' | 'manual' | 'hybrid') => {
+    setDistributionMethod(method);
+    if (method === 'auto') {
+      setRoleCounts(buildAutoCounts(playerCount, gameMode));
+    }
   };
 
   const handlePlayerCountChange = (count: number) => {
     setPlayerCount(count);
     if (distributionMethod === 'auto') {
-      updateAutoDistribution();
+      setRoleCounts(buildAutoCounts(count, gameMode));
     }
   };
 
-  const handleStartGame = () => {
-    if (!valid) return;
-    // Send to server
+  const handleRoleCountChange = (roleId: RoleId, count: number) => {
+    if (distributionMethod === 'auto') {
+      setDistributionMethod('hybrid');
+    }
+    setRoleCounts((prev) => ({
+      ...prev,
+      [roleId]: count,
+    }));
+  };
+
+  const handleSave = () => {
+    if (!validation.valid) return;
     const settings: Partial<RoomSettings> = {
-      gameMode,
+      gameMode: distributionMethod === 'manual' ? 'custom' : gameMode,
       playerCount,
       maxPlayers: playerCount,
       customRoles: roleCounts,
@@ -107,263 +123,175 @@ export function RoleConfigurationScreen(): React.ReactElement {
   };
 
   return (
-    <View style={{ flex: 1, backgroundColor: Theme.semanticColors.background }}>
-      <Box style={{ flex: 1, paddingHorizontal: Theme.spacing.xl, paddingVertical: Theme.spacing.xl }}>
-        {/* Header */}
-        <Box style={{ flexDirection: 'row', alignItems: 'center', gap: Theme.spacing.md, marginBottom: Theme.spacing.xl }}>
-          <TouchableOpacity onPress={() => navigation.goBack()}>
-            <Box w={44} h={44} rounded="round" bg="surfaceElevated" align="center" justify="center">
-              <Icon name="chevron-left" size="lg" color="textPrimary" />
-            </Box>
+    <ScreenContainer
+      scroll
+      header={
+        <View
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            paddingHorizontal: Theme.spacing.lg,
+            paddingVertical: Theme.spacing.md,
+            borderBottomWidth: Theme.borderWidth.hairline,
+            borderBottomColor: Theme.semanticColors.borderSubtle,
+          }}
+        >
+          <TouchableOpacity
+            onPress={() => navigation.goBack()}
+            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+            style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginRight: Theme.spacing.sm }}
+          >
+            <Icon name="arrow-left" size={22} color="textPrimary" />
           </TouchableOpacity>
-          <Box>
-            <Text variant="screenTitle" style={{ color: Theme.semanticColors.textPrimary }}>
+          <View style={{ flex: 1 }}>
+            <Text variant="screenTitleSmall" color="textPrimary">
               Role Configuration
             </Text>
-            <Text variant="labelSmall" style={{ color: Theme.semanticColors.textMuted }}>
-              Build your game
+            <Text variant="bodySmall" color="textSecondary">
+              {totalAssigned} / {playerCount} slots assigned
             </Text>
-          </Box>
-        </Box>
-
-        <Animated.ScrollView
-          style={animatedStyle}
-          showsVerticalScrollIndicator={false}
-          contentContainerStyle={{ gap: Theme.spacing.xl }}
+          </View>
+        </View>
+      }
+      footer={
+        <View
+          style={{
+            paddingHorizontal: Theme.spacing.lg,
+            paddingTop: Theme.spacing.md,
+            paddingBottom: Theme.spacing.sm,
+            borderTopWidth: Theme.borderWidth.hairline,
+            borderTopColor: Theme.semanticColors.borderDefault,
+            backgroundColor: Theme.semanticColors.background,
+            gap: Theme.spacing.sm,
+          }}
         >
-          {/* Distribution method */}
-          <Card variant="elevated" style={{ padding: Theme.spacing.lg }}>
-            <Text variant="sectionHeading" style={{ marginBottom: Theme.spacing.lg, color: Theme.semanticColors.textPrimary }}>
-              Distribution Method
+          {!validation.valid && validation.errors.length > 0 ? (
+            <Text variant="bodyXSmall" style={{ color: Theme.semanticColors.status.error }}>
+              {validation.errors[0]}
             </Text>
-            <RadioGroup
-              options={[
-                { value: 'auto', label: 'Automatic', description: 'Balanced roles based on player count and game mode' },
-                { value: 'manual', label: 'Manual', description: 'Set each role count individually' },
-                { value: 'hybrid', label: 'Hybrid', description: 'Lock key roles, auto-fill the rest' },
-              ] as const}
-              value={distributionMethod}
-              onChange={(value: 'auto' | 'manual' | 'hybrid') => setDistributionMethod(value)}
-            />
-          </Card>
-
-          {/* Game mode & player count */}
-          <Card variant="elevated" style={{ padding: Theme.spacing.lg }}>
-            <Text variant="sectionHeading" style={{ marginBottom: Theme.spacing.lg, color: Theme.semanticColors.textPrimary }}>
-              Game Settings
-            </Text>
-            <Box style={{ gap: Theme.spacing.md }}>
-              <Dropdown<GameMode>
-                value={gameMode}
-                options={[
-                  { value: 'classic', label: 'Classic', description: 'Balanced standard game' },
-                  { value: 'quick', label: 'Quick', description: 'Fast-paced 5-7 players' },
-                  { value: 'mystery', label: 'Mystery', description: 'Hidden roles' },
-                  { value: 'advanced', label: 'Advanced', description: 'Full role set' },
-                  { value: 'chaos', label: 'Chaos', description: 'Maximum roles' },
-                ]}
-                onValueChange={(value) => value !== null && setGameMode(value)}
-                placeholder="Game mode"
-              />
-              <QuantitySelector
-                label="Players"
-                value={playerCount}
-                min={5}
-                max={15}
-                onChange={handlePlayerCountChange}
-                unit="players"
-              />
-            </Box>
-          </Card>
-
-          {/* Faction composition display */}
-          <Card variant="outlined" style={{ padding: Theme.spacing.lg }}>
-            <Text variant="sectionHeading" style={{ marginBottom: Theme.spacing.lg, color: Theme.semanticColors.textPrimary }}>
-              Faction Balance
-            </Text>
-            <FactionBalanceDisplay roleCounts={roleCounts} playerCount={playerCount} />
-          </Card>
-
-          {/* Role list */}
-          {FACTION_GROUPS.map((group) => (
-            <RoleFactionSection
-              key={group.faction}
-              group={group}
-              roleCounts={roleCounts}
-              onChange={handleRoleCountChange}
-              editable={distributionMethod !== 'auto'}
-            />
-          ))}
-
-          {/* Validation errors */}
-          {!valid && errors.length > 0 && (
-            <Card variant="faction-mafia" style={{ padding: Theme.spacing.lg }}>
-              <Text variant="sectionHeading" style={{ marginBottom: Theme.spacing.md, color: Theme.semanticColors.faction.mafia.text }}>
-                Configuration Issues
-              </Text>
-              <Box style={{ gap: Theme.spacing.xs }}>
-                {errors.map((error, i) => (
-                  <Box key={i} style={{ flexDirection: 'row', alignItems: 'flex-start', gap: Theme.spacing.sm }}>
-                    <Icon name="alert-circle" size="sm" color="faction-mafia-text" style={{ marginTop: 2 }} />
-                    <Text variant="bodySmall" style={{ color: Theme.semanticColors.faction.mafia.text, flex: 1 }}>
-                      {error}
-                    </Text>
-                  </Box>
-                ))}
-              </Box>
-            </Card>
-          )}
-
-          {/* Start button */}
+          ) : null}
           <Button
             variant="primary"
-            size="xl"
+            size="lg"
             fullWidth
-            label="Continue to Role Reveal"
-            onPress={handleStartGame}
-            disabled={!valid}
+            label="Save Role Setup"
+            disabled={!validation.valid}
+            onPress={handleSave}
+            testID="role-config-save"
           />
-        </Animated.ScrollView>
-      </Box>
-    </View>
-  );
-}
-
-function FactionBalanceDisplay({ roleCounts, playerCount }: { roleCounts: Partial<Record<RoleId, number>>; playerCount: number }) {
-  const factionCounts = roleRegistry.calculateFactionCounts(roleCounts as Record<RoleId, number>);
-  const total = Object.values(roleCounts).reduce((a, b) => a + b, 0);
-
-  return (
-    <Box style={{ flexDirection: 'row', gap: Theme.spacing.md, flexWrap: 'wrap' }}>
-      {FACTION_GROUPS.map((group) => {
-        const count = factionCounts[group.faction] || 0;
-        const percentage = playerCount > 0 ? Math.round((count / playerCount) * 100) : 0;
-        return (
-          <Box
-            key={group.faction}
-            style={{
-              flex: 1,
-              minWidth: 80,
-              padding: Theme.spacing.md,
-              backgroundColor: (Theme.semanticColors as any)[group.color] + '15',
-              borderRadius: Theme.borderRadius.md,
-              borderWidth: Theme.borderWidth.thin,
-              borderColor: (Theme.semanticColors as any)[group.color],
-              alignItems: 'center',
-            }}
-          >
-            <Box style={{ flexDirection: 'row', alignItems: 'center', gap: Theme.spacing.xs, marginBottom: Theme.spacing.xs }}>
-              <Icon name={group.icon as any} size="md" color={group.color as any} />
-              <Text variant="labelSmall" style={{ color: (Theme.semanticColors as any)[group.color], fontWeight: '600', textTransform: 'uppercase' }}>
-                {group.label}
-              </Text>
-            </Box>
-            <Text variant="numericLarge" style={{ color: (Theme.semanticColors as any)[group.color], fontWeight: '700' }}>
-              {count}
-            </Text>
-            <Text variant="labelSmall" style={{ color: Theme.semanticColors.textMuted }}>
-              {percentage}%
-            </Text>
-          </Box>
-        );
-      })}
-    </Box>
-  );
-}
-
-function RoleFactionSection({
-  group,
-  roleCounts,
-  onChange,
-  editable,
-}: {
-  group: { faction: Faction; label: string; color: string; icon: string };
-  roleCounts: Partial<Record<RoleId, number>>;
-  onChange: (roleId: RoleId, count: number) => void;
-  editable: boolean;
-}) {
-  const roles = roleRegistry.getRolesByFaction(group.faction);
-
-  return (
-    <Card variant="elevated" style={{ padding: Theme.spacing.lg }}>
-      <Box style={{ flexDirection: 'row', alignItems: 'center', gap: Theme.spacing.md, marginBottom: Theme.spacing.lg }}>
-        <Box
-          w={40}
-          h={40}
-          rounded="round"
-          bg={(Theme.semanticColors as any)[group.color] + '20'}
-          align="center"
-          justify="center"
+        </View>
+      }
+    >
+      <Animated.View style={[animatedStyle, { gap: Theme.spacing.lg }]}>
+        {/* Distribution Method */}
+        <View
+          style={{
+            paddingBottom: Theme.spacing.lg,
+            borderBottomWidth: Theme.borderWidth.hairline,
+            borderBottomColor: Theme.semanticColors.borderSubtle,
+          }}
         >
-          <Icon name={group.icon as any} size="lg" color={group.color as any} />
-        </Box>
-        <Text variant="sectionHeading" style={{ color: (Theme.semanticColors as any)[group.color] }}>
-          {group.label}
-        </Text>
-      </Box>
+          <Text variant="sectionHeadingSmall" color="textPrimary" style={{ marginBottom: Theme.spacing.md }}>
+            Distribution Mode
+          </Text>
+          <RadioGroup
+            value={distributionMethod}
+            onChange={(val) => handleMethodChange(val as 'auto' | 'manual' | 'hybrid')}
+            options={[
+              { value: 'auto', label: 'Automatic', description: 'Balanced preset for current player count' },
+              { value: 'hybrid', label: 'Hybrid', description: 'Start from preset and adjust individual roles' },
+              { value: 'manual', label: 'Manual', description: 'Full custom control over every slot' },
+            ]}
+          />
+        </View>
 
-      <Box style={{ gap: Theme.spacing.md }}>
-        {roles.map((role) => (
-          <Box
-            key={role.id}
-            style={{
-              flexDirection: 'row',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              padding: Theme.spacing.md,
-              backgroundColor: Theme.semanticColors.surfaceOverlay,
-              borderRadius: Theme.borderRadius.md,
-              borderWidth: Theme.borderWidth.thin,
-              borderColor: roleCounts[role.id] ? (Theme.semanticColors as any)[group.color] : Theme.semanticColors.borderDefault,
-            }}
-          >
-            <Box style={{ flexDirection: 'row', alignItems: 'center', gap: Theme.spacing.md, flex: 1 }}>
-              <Box
-                w={40}
-                h={40}
-                rounded="round"
-                bg={(Theme.semanticColors as any)[group.color] + '20'}
-                align="center"
-                justify="center"
-              >
-                <Icon name={role.icon as any} size="md" color={group.color as any} />
-              </Box>
-              <Box style={{ minWidth: 0 }}>
-                <Text variant="body" style={{ color: Theme.semanticColors.textPrimary, fontWeight: '500' }}>
-                  {role.name}
-                </Text>
-                <Text variant="bodySmall" style={{ color: Theme.semanticColors.textMuted }}>
-                  {role.objective}
-                </Text>
-              </Box>
-            </Box>
+        {/* Target Player Count */}
+        <View
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            paddingBottom: Theme.spacing.lg,
+            borderBottomWidth: Theme.borderWidth.hairline,
+            borderBottomColor: Theme.semanticColors.borderSubtle,
+          }}
+        >
+          <View>
+            <Text variant="sectionHeadingSmall" color="textPrimary">
+              Target Players
+            </Text>
+            <Text variant="bodyXSmall" color="textMuted">
+              Remaining slots: {Math.max(0, playerCount - totalAssigned)}
+            </Text>
+          </View>
+          <QuantitySelector
+            value={playerCount}
+            min={5}
+            max={16}
+            onChange={handlePlayerCountChange}
+            testID="role-config-player-stepper"
+          />
+        </View>
 
-            {editable ? (
-              <QuantitySelector
-                value={roleCounts[role.id] || 0}
-                min={0}
-                max={role.maxCount || 5}
-                onChange={count => onChange(role.id, count)}
-                disabled={!editable}
-                style={{ minWidth: 140 }}
-              />
-            ) : (
-              <Box
-                w={50}
-                h={40}
-                rounded="md"
-                bg={Theme.semanticColors.surfaceOverlay}
-                align="center"
-                justify="center"
+        {/* Faction Role Lists */}
+        {FACTION_GROUPS.map((group) => {
+          const factionRoles = Object.values(ROLES).filter((r) => r.faction === group.faction);
+          return (
+            <View key={group.faction} style={{ gap: Theme.spacing.xs }}>
+              <View
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: Theme.spacing.sm,
+                  paddingVertical: Theme.spacing.xs,
+                }}
               >
-                <Text variant="numericMedium" style={{ color: Theme.semanticColors.textTertiary, fontFamily: Theme.fontFamilies.monoMedium }}>
-                  {roleCounts[role.id] || 0}
+                <Icon name={group.icon} size={18} color="brandPrimary" />
+                <Text variant="sectionHeadingSmall" color="textPrimary">
+                  {group.label}
                 </Text>
-              </Box>
-            )}
-          </Box>
-        ))}
-      </Box>
-    </Card>
+              </View>
+
+              {factionRoles.map((role, idx) => {
+                const count = roleCounts[role.id] || 0;
+                const maxForRole = role.id === 'citizen' ? playerCount : Math.min(4, playerCount);
+                return (
+                  <View
+                    key={role.id}
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      paddingVertical: Theme.spacing.md,
+                      borderBottomWidth: idx < factionRoles.length - 1 ? Theme.borderWidth.hairline : 0,
+                      borderBottomColor: Theme.semanticColors.borderSubtle,
+                    }}
+                  >
+                    <View style={{ flex: 1, marginRight: Theme.spacing.md }}>
+                      <Text variant="body" color="textPrimary">
+                        {role.name}
+                      </Text>
+                      <Text variant="bodyXSmall" color="textMuted" numberOfLines={2}>
+                        {role.ability}
+                      </Text>
+                    </View>
+                    <QuantitySelector
+                      value={count}
+                      min={0}
+                      max={maxForRole}
+                      onChange={(val) => handleRoleCountChange(role.id, val)}
+                      disabled={distributionMethod === 'auto'}
+                      testID={`role-count-${role.id}`}
+                    />
+                  </View>
+                );
+              })}
+            </View>
+          );
+        })}
+      </Animated.View>
+    </ScreenContainer>
   );
 }
+
+export default RoleConfigurationScreen;

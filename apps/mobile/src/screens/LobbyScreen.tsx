@@ -20,6 +20,7 @@ import { Theme, AnimationPresets, Easings } from '../theme';
 import { useGameStore } from '../store/gameStore';
 import { useProfileStore } from '../store/profileStore';
 import { useNavigation, useRoute } from '@react-navigation/native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { socketService } from '../services/socketService';
 import { voiceService } from '../services/voiceService';
 import { Room, RoomPlayer, GameMode, GamePhase } from '@mafia-after-dark/shared';
@@ -31,6 +32,7 @@ type RouteParams = RouteProp<RootStackParamList, 'Lobby'>;
 export function LobbyScreen(): React.ReactElement {
   const navigation = useNavigation();
   const route = useRoute<RouteParams>();
+  const insets = useSafeAreaInsets();
   const { profile } = useProfileStore();
   const {
     currentRoom,
@@ -171,8 +173,8 @@ export function LobbyScreen(): React.ReactElement {
   }
 
   return (
-    <View style={{ flex: 1, backgroundColor: Theme.semanticColors.background }}>
-      <Animated.View style={animatedLobbyStyle}>
+    <View style={{ flex: 1, backgroundColor: Theme.semanticColors.background, paddingTop: insets.top, paddingBottom: insets.bottom }}>
+      <Animated.View style={[animatedLobbyStyle, { flex: 1 }]}>
         {/* Header */}
         <Animated.View style={animatedHeaderStyle}>
           <Box style={{ paddingHorizontal: Theme.spacing.lg, paddingVertical: Theme.spacing.lg, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>

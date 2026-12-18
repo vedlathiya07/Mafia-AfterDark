@@ -5,6 +5,7 @@
 
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { View, FlatList, Keyboard, ScrollView, Animated } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   useSharedValue,
   useAnimatedStyle,
@@ -53,6 +54,7 @@ type RouteParams = RouteProp<RootStackParamList, 'Gameplay'>;
 export function GameplayScreen(): React.ReactElement {
   const navigation = useNavigation();
   const route = useRoute<RouteParams>();
+  const insets = useSafeAreaInsets();
   const { profile } = useProfileStore();
 
   const {
@@ -883,10 +885,7 @@ export function GameplayScreen(): React.ReactElement {
 
   // Render main layout
   return (
-    <View style={{ flex: 1, backgroundColor: Theme.semanticColors.background }}>
-      {/* Status bar */}
-      <Box style={{ height: 24, backgroundColor: Theme.semanticColors.background }} />
-
+    <View style={{ flex: 1, backgroundColor: Theme.semanticColors.background, paddingTop: insets.top, paddingBottom: insets.bottom }}>
       {/* Animated phase content */}
       <Animated.View style={[animatedPhaseStyle, { flex: 1 }]}>
         {renderPhaseContent()}

@@ -13,7 +13,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useNavigation } from '@react-navigation/native';
 import { useTranslation } from 'react-i18next';
-import { Box, Text, Button, Icon } from '../components/primitives';
+import { Box, Text, Button, Icon, ScreenContainer } from '../components/primitives';
 import { NoirScene } from '../artwork';
 import { Theme, Easings } from '../theme';
 import { useGameStore } from '../store/gameStore';
@@ -72,14 +72,7 @@ export function HomeScreen(): React.ReactElement {
   };
 
   return (
-    <View style={styles.container}>
-      <StatusBar barStyle="light-content" backgroundColor={Theme.semanticColors.background} translucent />
-
-      <ScrollView
-        style={styles.scroll}
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.scrollContent}
-      >
+    <ScreenContainer edges={['top']} scroll horizontalPadding={0} keyboardAvoiding={false}>
         {/* Atmospheric full-width noir skyline */}
         <Animated.View style={[styles.heroContainer, animatedHeaderStyle]}>
           <NoirScene variant="city-skyline" height={230} />
@@ -185,8 +178,7 @@ export function HomeScreen(): React.ReactElement {
             <Icon name="chevron-right" size="sm" color="textMuted" />
           </TouchableOpacity>
         </Animated.View>
-      </ScrollView>
-    </View>
+    </ScreenContainer>
   );
 }
 

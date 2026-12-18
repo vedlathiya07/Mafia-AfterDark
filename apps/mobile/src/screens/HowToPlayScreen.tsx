@@ -1,426 +1,351 @@
 /**
  * Mafia: After Dark - How to Play Screen
- * Comprehensive rules and strategy guide
+ * Full-width mobile editorial rulebook with chapter selector and prev/next navigation.
  */
 
-import React, { useEffect, useState } from 'react';
-import { View, ScrollView, StyleSheet, StatusBar, FlatList, TextInput } from 'react-native';
-import Animated, {
-  useSharedValue,
-  useAnimatedStyle,
-  withTiming,
-  withSpring,
-  withDelay,
-  Easing,
-} from 'react-native-reanimated';
-import { Box, Text, Button, Icon, Card, Avatar } from '../components/primitives';
-import { Theme, AnimationPresets, Easings } from '../theme';
+import React, { useState, useMemo } from 'react';
+import { View, TouchableOpacity } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
-import { IconName } from '../components/primitives/Icon';
+import { Text, Button, Icon, Dropdown, ScreenContainer, IconName } from '../components/primitives';
+import { Theme } from '../theme';
 
-const SECTIONS = [
+interface ChapterSection {
+  id: string;
+  title: string;
+  icon: IconName;
+  summary: string;
+  content: string;
+}
+
+const CHAPTERS: ChapterSection[] = [
   {
     id: 'basics',
     title: 'The Basics',
     icon: 'information',
+    summary: 'Core loop, factions, and how a match unfolds',
     content: `
-Mafia: After Dark is a social deduction game played in alternating day and night phases.
+Mafia: After Dark is a social deduction game played in alternating Night and Day phases.
 
-**Objective**: Eliminate the opposing faction through discussion, deduction, and voting.
+**Objective**
+Eliminate the opposing faction through private night strategy, public discussion, deduction, and voting.
 
-**Factions**:
-• **Town** (Blue) - Work together to find and eliminate Mafia
-• **Mafia** (Red) - Secretly eliminate Town members each night
-• **Neutral** (Gold) - Have unique personal victory conditions
+**Factions**
+• **Town** - Work together to identify and vote out Mafia and hostile threats.
+• **Mafia** - Know each other from the start and secretly eliminate Town members each night.
+• **Neutral** - Pursue personal victory conditions independent of Town and Mafia.
 
-**Game Flow**:
-1. **Role Assignment** - Roles distributed secretly
-2. **Role Reveal** - Private cinematic reveal of your role
-3. **Night Phase** - Roles with night abilities act
-4. **Morning** - Results announced, eliminations revealed
-5. **Discussion** - Players debate and share information
-6. **Voting** - Public vote to eliminate a suspect
-7. **Repeat** - Until a faction wins or draw occurs
+**Match Flow**
+1. **Role Assignment** - Server secretly assigns roles based on room rules.
+2. **Role Reveal** - Private reveal of your role, objective, and ability.
+3. **Night Phase** - Active roles choose targets in secret.
+4. **Morning** - Night casualties and public clues are announced.
+5. **Discussion** - Living players debate, accuse, and share claims.
+6. **Voting** - Public vote to eliminate a suspect.
+7. **Repeat** - Continue until a faction wins or a draw occurs.
     `.trim(),
   },
   {
     id: 'town_roles',
     title: 'Town Roles',
     icon: 'shield',
+    summary: 'Citizen, Police, Doctor, Mayor, Vigilante & Spy',
     content: `
-**Citizen** - No night ability. Relies on discussion, observation, and voting.
+**Citizen** - No night ability. Relies on observation, reading votes, and persuasion.
 
-**Police** - Each night, investigate one living player. Learn if they are Mafia or Not Mafia.
+**Police** - Investigates one living player each night and learns privately whether they are Mafia or Not Mafia.
 
-**Doctor** - Each night, protect one living player from death. Cannot protect same target consecutively. Can self-protect once per game.
+**Doctor** - Protects one living player from night death. Cannot protect the same player two nights in a row. Can self-protect once per match.
 
-**Mayor** - Ordinary vote weight initially. Can publicly reveal identity to gain +1 vote weight (2 total). Reveal is permanent.
+**Mayor** - Starts with normal vote weight (1). May publicly reveal identity during the day to permanently gain +1 vote weight (2 total).
 
-**Vigilante** - Has 2 bullets. Each night, may shoot one player. Loses remaining bullets if kills a Town member.
+**Vigilante** - Carries 2 bullets. May shoot one player at night, but loses remaining bullets if they eliminate a Town member.
 
-**Spy** - Each night, receives the number of distinct players targeted by hostile actions. Does not learn identities.
+**Spy** - Learns the count of distinct players targeted by hostile night actions each night without seeing identities.
     `.trim(),
   },
   {
     id: 'mafia_roles',
     title: 'Mafia Roles',
     icon: 'mask',
+    summary: 'Syndicate coordination and nightly eliminations',
     content: `
-**Mafia** - Core Mafia role. Each night, Mafia members privately discuss and vote on one target to eliminate. Only one kill per night. Internal tie = no kill.
+**Mafia** - Core syndicate member. Mafia players know their teammates from match start and share a private voice channel during Night.
 
-Mafia members can communicate privately during night phases. They know each other's identities from the start.
+**Nightly Kill**
+Each night, Mafia members vote on one target to eliminate. Only one kill resolves per night; an internal tie results in no Mafia kill.
     `.trim(),
   },
   {
     id: 'neutral_roles',
     title: 'Neutral Roles',
     icon: 'target-account',
+    summary: 'Jester, Assassin, Survivor & Executioner',
     content: `
-**Jester** - Wins personally by being voted out during the day. Does not end the game. Night kill does not count.
+**Jester** - Wins personally if voted out during the day. Being killed at night does not count.
 
-**Assassin** - Independent nightly killer. One kill per night. Wins when all Town and Mafia are eliminated. Compatible neutrals may survive.
+**Assassin** - Independent nightly killer. Wins when all Town and Mafia are eliminated.
 
-**Survivor** - Has 2 bulletproof vests. Each night, may use one to become immune to death. Wins personally if alive at game end.
+**Survivor** - Holds 2 bulletproof vests. May wear one at night for immunity and wins personally if alive at match end.
 
-**Executioner** - Assigned a random Town target at game start. Wins personally when that target is voted out. Fails if target dies by other means first.
+**Executioner** - Assigned a Town target at match start. Wins personally if that target is voted out; fails if the target dies at night first.
     `.trim(),
   },
   {
     id: 'voting',
     title: 'Voting & Revoting',
     icon: 'ballot',
+    summary: 'Plurality votes, ties, abstentions & Mayor weight',
     content: `
-During the day, all living players publicly vote for a player to eliminate.
+During Voting, all living players cast a public ballot or abstain.
 
-**Majority** - Player with most votes is eliminated.
+**Majority / Plurality** - The candidate with the most votes is eliminated.
 
-**Tie** - If two or more players tie for most votes, a **Revoting** phase begins.
+**Tie & Revoting** - If top candidates tie, a Revote begins with only the tied candidates eligible.
 
-**Revoting** - Only the tied candidates are eligible. Players vote again between them.
+**Second Tie** - If the revote also ties, no one is eliminated that day.
 
-**Second Tie** - If revoting also ties, no one is eliminated that day.
-
-**Abstention** - Players may choose to abstain. Abstentions count toward quorum but not toward any candidate.
-
-**Mayor Reveal** - When Mayor reveals, their vote weight becomes 2.
+**Abstention** - Abstaining skips casting against any player without adding votes to candidates.
     `.trim(),
   },
   {
     id: 'phases',
     title: 'Game Phases',
     icon: 'clock',
+    summary: 'Server-authoritative timers and voice permissions',
     content: `
-**Lobby** - Players gather, configure settings, ready up.
+**Lobby** - Players gather, test mic, and ready up. Public voice is open.
 
-**Role Assignment** - Server assigns roles based on configuration.
+**Night** - Configurable timer (default 60s). Only Mafia share private night voice; Town & Neutrals act silently.
 
-**Role Reveal** - 30-second cinematic reveal. Players confirm understanding.
+**Morning** - Moderator narrates night outcomes while players remain muted.
 
-**Night** - Roles with night abilities select targets. Duration: configurable (default 60s).
+**Discussion** - Living players speak freely; eliminated players are muted or moved to spectator channel.
 
-**Dawn** - Brief transition. Night actions resolve internally.
-
-**Morning** - Announcements: who died, what happened. Duration: configurable.
-
-**Discussion** - Open debate. Duration: configurable (default 120s).
-
-**Voting** - Public voting. Duration: configurable (default 60s).
-
-**Revoting** - If tie occurred. Duration: configurable (default 45s).
-
-**Elimination** - Result revealed. Duration: brief.
-
-**Win Evaluation** - Server checks victory conditions.
-
-**Results** - Cinematic victory/defeat presentation.
-
-**Rematch** - Option to play again with same room.
+**Voting & Revoting** - Cast final ballots before the countdown expires.
     `.trim(),
   },
   {
     id: 'victory',
     title: 'Victory Conditions',
     icon: 'trophy',
+    summary: 'Team win rules, draws & personal victories',
     content: `
-**Town Victory** - All Mafia and hostile Neutrals (Assassin) eliminated.
+**Town Victory** - All Mafia and hostile Neutrals (Assassin) are eliminated.
 
-**Mafia Victory** - Mafia equal or outnumber remaining Town players.
+**Mafia Victory** - Living Mafia equal or outnumber remaining Town players.
 
-**Assassin Victory** - Assassin is last standing (or with compatible Neutrals).
+**Assassin Victory** - Assassin is the last standing threat.
 
-**Draw** - Maximum rounds reached, or only Jester/Survivor/Executioner remain with no Town/Mafia.
+**Draw** - Maximum rounds reached or no opposing win path remains.
 
-**Personal Victories** (do not end game):
-• **Jester** - Voted out during day
-• **Executioner** - Assigned target voted out
-• **Survivor** - Alive when game ends
-
-Personal victories are preserved across rounds and shown in final results.
+**Personal Victories** - Jester, Executioner, and Survivor can earn personal wins that are preserved through match end.
     `.trim(),
   },
   {
     id: 'strategy',
     title: 'Strategy Tips',
     icon: 'sparkles',
+    summary: 'Practical advice for new and veteran players',
     content: `
-**For Town**:
-• Share investigation results carefully - Mafia may fake claim
-• Doctor: Protect confirmed Town or high-value targets
-• Vigilante: Only shoot when confident - Town kills hurt
-• Spy: Track targeting patterns to identify Mafia
-• Vote strategically - splitting votes helps Mafia
+**For Town**
+• Share Police checks at the right moment—revealing too early invites Mafia eliminations.
+• Doctor should protect likely Mafia targets rather than random players.
+• Track who pushes or avoids votes on confirmed suspects.
 
-**For Mafia**:
-• Coordinate night kills - don't waste actions
-• Blend in during discussion - act like Town
-• Consider fake claiming Police/Doctor
-• Watch for Vigilante patterns
+**For Mafia**
+• Coordinate consistent alibis during Night before Discussion begins.
+• Avoid voting together blindly in every round.
 
-**For Neutrals**:
-• Jester: Act suspicious but not obvious
-• Assassin: Balance aggression with survival
-• Survivor: Save vests for critical nights
-• Executioner: Build case against target naturally
-    `.trim(),
-  },
-  {
-    id: 'communication',
-    title: 'Communication',
-    icon: 'microphone',
-    content: `
-**Voice Chat** - Automatic when entering rooms. Muted by default.
-
-**Channels**:
-• **Public** - All living players (Day)
-• **Mafia** - Mafia members only (Night)
-• **Spectator** - Eliminated players (when permitted)
-• **System** - Game announcements
-
-**Permissions by Phase**:
-• Lobby: Public
-• Night: Mafia only (Mafia), Restricted (Others)
-• Day: Public (Living), Restricted (Eliminated)
-• Voting: Public
-• Results: Public
-
-**Text Chat** - Available alongside voice. Channels match voice permissions.
+**For Neutrals**
+• Jester: Draw subtle suspicion without looking blatantly forced.
+• Survivor: Save vests for late rounds when crossfire intensifies.
     `.trim(),
   },
 ];
 
-const SECTION_ICONS: Record<string, IconName> = {
-  basics: 'information',
-  town_roles: 'shield',
-  mafia_roles: 'mask',
-  neutral_roles: 'target-account',
-  voting: 'ballot',
-  phases: 'clock',
-  victory: 'trophy',
-  strategy: 'sparkles',
-  communication: 'microphone',
-};
+function renderFormattedContent(content: string): React.ReactNode {
+  const blocks = content.split('\n\n');
+  return blocks.map((block, bIdx) => {
+    const lines = block.split('\n');
+    return (
+      <View key={bIdx} style={{ marginBottom: Theme.spacing.md, gap: 6 }}>
+        {lines.map((line, lIdx) => {
+          const trimmed = line.trim();
+          const boldOnlyMatch = trimmed.match(/^\*\*(.+)\*\*$/);
+          if (boldOnlyMatch) {
+            return (
+              <Text
+                key={lIdx}
+                variant="sectionHeadingSmall"
+                style={{ color: Theme.semanticColors.brandPrimary, marginTop: Theme.spacing.xs }}
+              >
+                {boldOnlyMatch[1]}
+              </Text>
+            );
+          }
+
+          const parts = trimmed.split(/(\*\*[^*]+\*\*)/g);
+          return (
+            <Text key={lIdx} variant="body" color="textSecondary" style={{ lineHeight: 22 }}>
+              {parts.map((part, pIdx) => {
+                if (part.startsWith('**') && part.endsWith('**')) {
+                  return (
+                    <Text
+                      key={pIdx}
+                      variant="body"
+                      style={{ color: Theme.semanticColors.textPrimary, fontWeight: '600' }}
+                    >
+                      {part.slice(2, -2)}
+                    </Text>
+                  );
+                }
+                return part;
+              })}
+            </Text>
+          );
+        })}
+      </View>
+    );
+  });
+}
 
 export function HowToPlayScreen(): React.ReactElement {
   const navigation = useNavigation();
-  const [selectedSection, setSelectedSection] = useState<string>('basics');
-  const [searchQuery, setSearchQuery] = useState('');
+  const [chapterIndex, setChapterIndex] = useState(0);
 
-  const bgOpacity = useSharedValue(0);
-  const sidebarOpacity = useSharedValue(0);
-  const contentOpacity = useSharedValue(0);
-
-  const animatedBgStyle = useAnimatedStyle(() => ({ opacity: bgOpacity.value }));
-  const animatedSidebarStyle = useAnimatedStyle(() => ({ opacity: sidebarOpacity.value }));
-  const animatedContentStyle = useAnimatedStyle(() => ({ opacity: contentOpacity.value }));
-
-  useEffect(() => {
-    bgOpacity.value = withTiming(1, { duration: 400, easing: Easings.smoothOut });
-    sidebarOpacity.value = withDelay(100, withTiming(1, { duration: 500, easing: Easings.smoothOut }));
-    contentOpacity.value = withDelay(200, withTiming(1, { duration: 500, easing: Easings.smoothOut }));
-  }, []);
-
-  const currentSection = SECTIONS.find(s => s.id === selectedSection) || SECTIONS[0];
+  const chapter = CHAPTERS[chapterIndex];
+  const dropdownOptions = useMemo(
+    () =>
+      CHAPTERS.map((ch, idx) => ({
+        value: ch.id,
+        label: `${idx + 1}. ${ch.title}`,
+        description: ch.summary,
+        icon: <Icon name={ch.icon} size={18} color="brandPrimary" />,
+      })),
+    []
+  );
 
   return (
-    <View style={styles.container}>
-      <StatusBar barStyle="light-content" backgroundColor={Theme.semanticColors.background} translucent />
-
-      <Animated.View style={[animatedBgStyle, styles.background]}>
-        <Box style={styles.layout}>
-          {/* Sidebar */}
-          <Animated.View style={[animatedSidebarStyle, styles.sidebar]}>
-            <Box style={styles.sidebarHeader}>
-              <Icon name="help-circle" size="xl" color="brandPrimary" />
-              <Text variant="sectionHeading" style={{ color: Theme.semanticColors.textPrimary, marginLeft: Theme.spacing.md }}>
-                Guide
-              </Text>
-            </Box>
-
-            <Box style={styles.searchContainer}>
-              <Icon name="magnify" size="md" color="textMuted" />
-              <TextInput
-                placeholder="Search..."
-                value={searchQuery}
-                onChangeText={setSearchQuery}
-                style={styles.searchInput}
-                placeholderTextColor={Theme.semanticColors.textMuted}
-              />
-            </Box>
-
-            <FlatList
-              data={SECTIONS}
-              renderItem={({ item }) => (
-                <TouchableOpacity
-                  onPress={() => setSelectedSection(item.id)}
-                  style={[
-                    styles.sidebarItem,
-                    selectedSection === item.id && styles.sidebarItemActive,
-                  ]}
-                  activeOpacity={0.8}
-                >
-                  <Icon name={SECTION_ICONS[item.id]} size="md" color={selectedSection === item.id ? 'brandPrimary' : 'textSecondary'} style={{ marginRight: Theme.spacing.md }} />
-                  <Text variant="labelSmall" style={{ color: selectedSection === item.id ? Theme.semanticColors.brandPrimary : Theme.semanticColors.textSecondary, fontWeight: selectedSection === item.id ? '600' : '400', flex: 1, textTransform: 'uppercase' }}>
-                    {item.title}
-                  </Text>
-                </TouchableOpacity>
-              )}
-              keyExtractor={item => item.id}
-              showsVerticalScrollIndicator={false}
-              contentContainerStyle={{ paddingBottom: Theme.spacing.lg }}
+    <ScreenContainer
+      scroll
+      header={
+        <View
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            paddingHorizontal: Theme.spacing.lg,
+            paddingVertical: Theme.spacing.md,
+            borderBottomWidth: Theme.borderWidth.hairline,
+            borderBottomColor: Theme.semanticColors.borderSubtle,
+          }}
+        >
+          <TouchableOpacity
+            onPress={() => navigation.goBack()}
+            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+            style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginRight: Theme.spacing.sm }}
+          >
+            <Icon name="arrow-left" size={22} color="textPrimary" />
+          </TouchableOpacity>
+          <View style={{ flex: 1 }}>
+            <Text variant="screenTitleSmall" color="textPrimary">
+              How to Play
+            </Text>
+            <Text variant="bodySmall" color="textSecondary">
+              Chapter {chapterIndex + 1} of {CHAPTERS.length}
+            </Text>
+          </View>
+        </View>
+      }
+      footer={
+        <View
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: Theme.spacing.md,
+            paddingHorizontal: Theme.spacing.lg,
+            paddingTop: Theme.spacing.md,
+            paddingBottom: Theme.spacing.sm,
+            borderTopWidth: Theme.borderWidth.hairline,
+            borderTopColor: Theme.semanticColors.borderDefault,
+            backgroundColor: Theme.semanticColors.background,
+          }}
+        >
+          <View style={{ flex: 1 }}>
+            <Button
+              variant="secondary"
+              size="md"
+              fullWidth
+              label="Previous"
+              disabled={chapterIndex === 0}
+              onPress={() => setChapterIndex((i) => Math.max(0, i - 1))}
             />
-          </Animated.View>
+          </View>
+          <View style={{ flex: 1 }}>
+            <Button
+              variant="primary"
+              size="md"
+              fullWidth
+              label={chapterIndex === CHAPTERS.length - 1 ? 'Done' : 'Next Chapter'}
+              onPress={() => {
+                if (chapterIndex === CHAPTERS.length - 1) {
+                  navigation.goBack();
+                } else {
+                  setChapterIndex((i) => Math.min(CHAPTERS.length - 1, i + 1));
+                }
+              }}
+            />
+          </View>
+        </View>
+      }
+    >
+      <View style={{ gap: Theme.spacing.lg }}>
+        <Dropdown
+          label="Chapter"
+          value={chapter.id}
+          options={dropdownOptions}
+          onValueChange={(id) => {
+            const idx = CHAPTERS.findIndex((c) => c.id === id);
+            if (idx >= 0) setChapterIndex(idx);
+          }}
+          testID="how-to-play-chapter-dropdown"
+        />
 
-          {/* Content */}
-          <Animated.View style={[animatedContentStyle, styles.content]}>
-            <ScrollView
-              contentContainerStyle={styles.contentScroll}
-              showsVerticalScrollIndicator={false}
-            >
-              <Box style={styles.contentHeader}>
-                <Icon name={SECTION_ICONS[currentSection.id]} size="xl" color="brandPrimary" style={{ marginBottom: Theme.spacing.md }} />
-                <Text variant="screenTitle" style={{ color: Theme.semanticColors.textPrimary }}>
-                  {currentSection.title}
-                </Text>
-              </Box>
+        <View
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: Theme.spacing.md,
+            paddingBottom: Theme.spacing.md,
+            borderBottomWidth: Theme.borderWidth.hairline,
+            borderBottomColor: Theme.semanticColors.borderSubtle,
+          }}
+        >
+          <View
+            style={{
+              width: 40,
+              height: 40,
+              borderRadius: Theme.borderRadius.md,
+              backgroundColor: Theme.semanticColors.brandPrimary + '1A',
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <Icon name={chapter.icon} size={20} color="brandPrimary" />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text variant="screenTitleSmall" color="textPrimary">
+              {chapter.title}
+            </Text>
+            <Text variant="bodySmall" color="textMuted">
+              {chapter.summary}
+            </Text>
+          </View>
+        </View>
 
-              <Box style={styles.contentBody}>
-                {currentSection.content.split('\n\n').map((paragraph, idx) => (
-                  <Box key={idx} style={styles.paragraph}>
-                    {paragraph.startsWith('•') ? (
-                      <Text variant="body" style={styles.bulletText}>
-                        {paragraph}
-                      </Text>
-                    ) : paragraph.startsWith('**') ? (
-                      <Text variant="body" style={styles.boldParagraph}>
-                        {paragraph.replace(/\*\*(.*?)\*\*/g, '$1')}
-                      </Text>
-                    ) : (
-                      <Text variant="body" style={styles.normalParagraph}>
-                        {paragraph}
-                      </Text>
-                    )}
-                  </Box>
-                ))}
-              </Box>
-            </ScrollView>
-          </Animated.View>
-        </Box>
-      </Animated.View>
-    </View>
+        <View>{renderFormattedContent(chapter.content)}</View>
+      </View>
+    </ScreenContainer>
   );
 }
 
-import { TouchableOpacity } from 'react-native';
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: Theme.semanticColors.background,
-  },
-  background: {
-    flex: 1,
-  },
-  layout: {
-    flex: 1,
-    flexDirection: 'row',
-  },
-  sidebar: {
-    width: 280,
-    borderRightWidth: Theme.borderWidth.hairline,
-    borderRightColor: Theme.semanticColors.borderDefault,
-    backgroundColor: Theme.semanticColors.surface,
-    padding: Theme.spacing.lg,
-  },
-  sidebarHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: Theme.spacing.lg,
-    paddingBottom: Theme.spacing.md,
-    borderBottomWidth: Theme.borderWidth.hairline,
-    borderBottomColor: Theme.semanticColors.borderDefault,
-  },
-  searchContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Theme.spacing.md,
-    paddingHorizontal: Theme.spacing.md,
-    paddingVertical: Theme.spacing.sm,
-    backgroundColor: Theme.semanticColors.surfaceOverlay,
-    borderRadius: Theme.borderRadius.lg,
-    borderWidth: Theme.borderWidth.thin,
-    borderColor: Theme.semanticColors.borderDefault,
-    marginBottom: Theme.spacing.lg,
-  },
-  searchInput: {
-    flex: 1,
-    color: Theme.semanticColors.textPrimary,
-    fontSize: Theme.fontSizes.bodyMD,
-  },
-  sidebarItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: Theme.spacing.md,
-    paddingHorizontal: Theme.spacing.md,
-    borderRadius: Theme.borderRadius.md,
-  },
-  sidebarItemActive: {
-    backgroundColor: Theme.semanticColors.brandPrimary + '15',
-  },
-  content: {
-    flex: 1,
-    padding: Theme.spacing.xl,
-  },
-  contentScroll: {
-    flexGrow: 1,
-    paddingBottom: Theme.spacing.xxxl,
-  },
-  contentHeader: {
-    alignItems: 'center',
-    marginBottom: Theme.spacing.xl,
-    paddingBottom: Theme.spacing.lg,
-    borderBottomWidth: Theme.borderWidth.hairline,
-    borderBottomColor: Theme.semanticColors.borderDefault,
-  },
-  contentBody: {
-    gap: Theme.spacing.xl,
-  },
-  paragraph: {
-    marginBottom: Theme.spacing.md,
-  },
-  normalParagraph: {
-    color: Theme.semanticColors.textSecondary,
-    lineHeight: 24,
-  },
-  boldParagraph: {
-    color: Theme.semanticColors.textPrimary,
-    fontWeight: '600',
-    lineHeight: 28,
-    marginTop: Theme.spacing.lg,
-    marginBottom: Theme.spacing.md,
-  },
-  bulletText: {
-    color: Theme.semanticColors.textSecondary,
-    lineHeight: 24,
-    marginLeft: Theme.spacing.md,
-  },
-});
+export default HowToPlayScreen;

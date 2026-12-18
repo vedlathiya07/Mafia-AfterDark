@@ -40,5 +40,5 @@
 
 ## 6. Third-Party Licenses
 - **Cormorant Garamond, Inter, Noto Sans Devanagari, Noto Sans Gujarati:** SIL Open Font License 1.1 (OFL-1.1), bundled locally in `apps/mobile/android/app/src/main/assets/fonts/`.
-- **React Native, Reanimated, Gesture Handler, Safe Area Context, Screens, SVG, Skia, MMKV, WebRTC, QRCode SVG, Vector Icons, Socket.IO Client, Zustand, i18next:** MIT / Apache-2.0 / BSD-3-Clause open-source licenses.
+- **React Native, Reanimated, Gesture Handler, Safe Area Context, Screens, SVG, Skia, MMKV, WebRTC, QRCode SVG, Lucide React Native, Socket.IO Client, Zustand, i18next:** MIT / ISC / Apache-2.0 / BSD-3-Clause open-source licenses.
 - **Native Audio & TTS:** Built-in Android SDK (`android.media.*`, `android.speech.tts.TextToSpeech`).

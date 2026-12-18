@@ -9,7 +9,7 @@ import Animated, {
   useSharedValue,
   useAnimatedStyle,
   withSpring,
-  interpolateColor,
+  interpolate,
   useDerivedValue,
 } from 'react-native-reanimated';
 import { Box } from './Box';
@@ -88,7 +88,7 @@ export const Slider = forwardRef<any, SliderProps>(
     const animatedThumbStyle = useAnimatedStyle(() => ({
       transform: [
         { translateX: clampedProgress.value * trackWidth },
-        { scale: interpolateColor(thumbPress.value, [0, 1], [1, 1.3]) },
+        { scale: interpolate(thumbPress.value, [0, 1], [1, 1.3]) },
       ],
     }));
 

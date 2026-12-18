@@ -12,8 +12,11 @@ export type { TextProps } from './Text';
 export { Button, default as ButtonDefault } from './Button';
 export type { ButtonProps, ButtonVariant, ButtonSize } from './Button';
 
-export { Icon, default as IconDefault } from './Icon';
+export { Icon, ICON_REGISTRY, REGISTERED_ICON_NAMES, default as IconDefault } from './Icon';
 export type { IconProps, IconName } from './Icon';
+
+export { ScreenContainer, default as ScreenContainerDefault } from './ScreenContainer';
+export type { ScreenContainerProps, SafeAreaEdge } from './ScreenContainer';
 
 export { Input, default as InputDefault } from './Input';
 export type { InputProps } from './Input';

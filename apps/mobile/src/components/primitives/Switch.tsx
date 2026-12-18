@@ -14,6 +14,7 @@ import Animated, {
   useSharedValue,
   useAnimatedStyle,
   withSpring,
+  interpolate,
   interpolateColor,
 } from 'react-native-reanimated';
 import { Box } from './Box';
@@ -79,7 +80,7 @@ export const Switch = forwardRef<TouchableOpacity, SwitchProps>(
     });
 
     const animatedThumbStyle = useAnimatedStyle(() => {
-      const translateX = interpolateColor(
+      const translateX = interpolate(
         progress.value,
         [0, 1],
         [0, config.width - config.thumbSize - config.padding * 2]

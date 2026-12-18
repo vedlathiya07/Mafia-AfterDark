@@ -11,7 +11,7 @@ import Animated, {
   withTiming,
   withSpring,
   Easing,
-  interpolateColor,
+  interpolate,
 } from 'react-native-reanimated';
 import { Theme, Easings } from '../../theme';
 
@@ -43,7 +43,7 @@ export function MicrophoneControl({
 
   const animatedPulseStyle = useAnimatedStyle(() => ({
     transform: [{ scale: pulseScale.value }],
-    opacity: speaking ? interpolateColor(pulseScale.value, [1, 1.2], [0.6, 0]) : 0,
+    opacity: speaking ? interpolate(pulseScale.value, [1, 1.2], [0.6, 0]) : 0,
   }));
 
   const animatedRingStyle = useAnimatedStyle(() => ({

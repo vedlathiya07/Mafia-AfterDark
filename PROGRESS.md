@@ -837,6 +837,26 @@ npm test --workspace=apps/server -- --runInBand   # ✅ 31 tests pass
    - Configured `qa` buildType in `apps/mobile/android/app/build.gradle` with `hermesCommand` and `@react-native/metro-config@0.74.87`.
    - Built & verified self-contained `apps/mobile/android/app/build/outputs/apk/qa/app-qa.apk` (23,335,332 bytes, includes `assets/index.android.bundle`, bundled fonts, and `arm64-v8a` native libs).
 
+### Corrective Milestone: Critical Application Repair & UI Reconstruction (`v1.0.1-qa`)
+1. **Priority Zero Native Crash Fix (`UnexpectedNativeTypeException: translateX String -> Double`)**:
+   - Fixed `apps/mobile/src/components/primitives/Switch.tsx` calling `interpolateColor()` instead of `interpolate()` for numeric `translateX`.
+   - Fixed `apps/mobile/src/theme/animations.ts` `Keyframes.shimmer` percentage strings (`'-100%'` / `'100%'` -> numeric `-200` / `200`).
+   - Audited and fixed numeric `interpolateColor()` misuse in `MicrophoneControl.tsx`, `RoleCard.tsx`, `Avatar.tsx`, `Checkbox.tsx`, and `Slider.tsx`.
+2. **SVG Icon System (`lucide-react-native`)**:
+   - Replaced broken `MaterialCommunityIcons` font rendering with a strongly typed central `ICON_REGISTRY` in `apps/mobile/src/components/primitives/Icon.tsx` backed by `lucide-react-native` + `react-native-svg` (zero `?` fallbacks).
+   - Added `__DEV__`-only `IconDiagnosticScreen.tsx` (excluded from production builds).
+3. **Global Safe-Area, Typography & Shared UI Reconstruction**:
+   - Created `ScreenContainer.tsx` using `useSafeAreaInsets()`, keyboard avoidance, and fixed-footer support; applied across all screens and `GameTabNavigator` in `AppNavigator.tsx`.
+   - Rebuilt `Dropdown.tsx` with `<Modal transparent>` so selection sheets never clip inside `ScrollView`s or cards.
+   - Normalized `LetterSpacing` in `apps/mobile/src/theme/typography.ts`.
+4. **Screen Reconstructions & Functional Repairs**:
+   - Rebuilt `CreateRoomScreen.tsx` (clean sections, working mode dropdown, 5–16 player stepper, collapsible advanced settings, duplicate-submit guard, error display), `GameModeSelectionScreen.tsx`, and `RoleConfigurationScreen.tsx` (`roleRegistry.getDefaultCount` fix + live slot validation).
+   - Rebuilt `HowToPlayScreen.tsx` (removed permanent mobile sidebar; added full-width reader, chapter dropdown, prev/next buttons), `RoleLibraryScreen.tsx` (dropdown filter, compact rows with `RolePortrait`, detail modal sheet), `AchievementsScreen.tsx` (removed hardcoded unlocks; bound to real `LocalStats`), `MatchHistoryScreen.tsx` (removed `MOCK_MATCHES`), and `SettingsScreen.tsx` (hairline rows, zero card-per-setting).
+5. **Verification & QA APK `v1.0.1-qa` (`versionCode=2`)**:
+   - Added `apps/mobile/src/__tests__/uiFoundation.test.ts` (transform/interpolateColor safety scan, icon registry completeness).
+   - All builds, TypeScript checks, ESLint (0 errors), and 88 automated tests pass (47 `game-engine`, 33 `server`, 8 `mobile`).
+   - Built self-contained `apps/mobile/android/app/build/outputs/apk/qa/app-qa.apk` (22.49 MB / 23,579,728 bytes).
+
 ---
 
 ## Current Session Focus: Complete Multiplayer Gameplay Implementation ✅ COMPLETE
@@ -978,3 +998,23 @@ npm test --workspace=apps/server -- --runInBand   # ✅ 31 tests pass
    - Added `packages/game-engine/src/__tests__/eventsAndMissions.test.ts` and media-level voice permission tests in `apps/mobile/src/__tests__/gameSync.test.ts` (83 total tests passing: 47 game-engine, 33 server, 3 mobile).
    - Configured `qa` buildType in `apps/mobile/android/app/build.gradle` with `hermesCommand` and `@react-native/metro-config@0.74.87`.
    - Built & verified self-contained `apps/mobile/android/app/build/outputs/apk/qa/app-qa.apk` (23,335,332 bytes, includes `assets/index.android.bundle`, bundled fonts, and `arm64-v8a` native libs).
+
+### Corrective Milestone: Critical Application Repair & UI Reconstruction (`v1.0.1-qa`)
+1. **Priority Zero Native Crash Fix (`UnexpectedNativeTypeException: translateX String -> Double`)**:
+   - Fixed `apps/mobile/src/components/primitives/Switch.tsx` calling `interpolateColor()` instead of `interpolate()` for numeric `translateX`.
+   - Fixed `apps/mobile/src/theme/animations.ts` `Keyframes.shimmer` percentage strings (`'-100%'` / `'100%'` -> numeric `-200` / `200`).
+   - Audited and fixed numeric `interpolateColor()` misuse in `MicrophoneControl.tsx`, `RoleCard.tsx`, `Avatar.tsx`, `Checkbox.tsx`, and `Slider.tsx`.
+2. **SVG Icon System (`lucide-react-native`)**:
+   - Replaced broken `MaterialCommunityIcons` font rendering with a strongly typed central `ICON_REGISTRY` in `apps/mobile/src/components/primitives/Icon.tsx` backed by `lucide-react-native` + `react-native-svg` (zero `?` fallbacks).
+   - Added `__DEV__`-only `IconDiagnosticScreen.tsx` (excluded from production builds).
+3. **Global Safe-Area, Typography & Shared UI Reconstruction**:
+   - Created `ScreenContainer.tsx` using `useSafeAreaInsets()`, keyboard avoidance, and fixed-footer support; applied across all screens and `GameTabNavigator` in `AppNavigator.tsx`.
+   - Rebuilt `Dropdown.tsx` with `<Modal transparent>` so selection sheets never clip inside `ScrollView`s or cards.
+   - Normalized `LetterSpacing` in `apps/mobile/src/theme/typography.ts`.
+4. **Screen Reconstructions & Functional Repairs**:
+   - Rebuilt `CreateRoomScreen.tsx` (clean sections, working mode dropdown, 5–16 player stepper, collapsible advanced settings, duplicate-submit guard, error display), `GameModeSelectionScreen.tsx`, and `RoleConfigurationScreen.tsx` (`roleRegistry.getDefaultCount` fix + live slot validation).
+   - Rebuilt `HowToPlayScreen.tsx` (removed permanent mobile sidebar; added full-width reader, chapter dropdown, prev/next buttons), `RoleLibraryScreen.tsx` (dropdown filter, compact rows with `RolePortrait`, detail modal sheet), `AchievementsScreen.tsx` (removed hardcoded unlocks; bound to real `LocalStats`), `MatchHistoryScreen.tsx` (removed `MOCK_MATCHES`), and `SettingsScreen.tsx` (hairline rows, zero card-per-setting).
+5. **Verification & QA APK `v1.0.1-qa` (`versionCode=2`)**:
+   - Added `apps/mobile/src/__tests__/uiFoundation.test.ts` (transform/interpolateColor safety scan, icon registry completeness).
+   - All builds, TypeScript checks, ESLint (0 errors), and 88 automated tests pass (47 `game-engine`, 33 `server`, 8 `mobile`).
+   - Built self-contained `apps/mobile/android/app/build/outputs/apk/qa/app-qa.apk` (22.49 MB / 23,579,728 bytes).

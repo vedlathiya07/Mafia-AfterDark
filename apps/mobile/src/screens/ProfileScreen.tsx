@@ -13,7 +13,7 @@ import Animated, {
   withDelay,
   Easing,
 } from 'react-native-reanimated';
-import { Box, Text, Button, Icon, Avatar, Card } from '../components/primitives';
+import { Box, Text, Button, Icon, Avatar, Card, ScreenContainer } from '../components/primitives';
 import { Theme, AnimationPresets, Easings } from '../theme';
 import { useProfileStore } from '../store/profileStore';
 import { useNavigation } from '@react-navigation/native';
@@ -111,9 +111,7 @@ export function ProfileScreen(): React.ReactElement {
   };
 
   return (
-    <View style={styles.container}>
-      <StatusBar barStyle="light-content" backgroundColor={Theme.semanticColors.background} translucent />
-
+    <ScreenContainer edges={['top']} horizontalPadding={0} keyboardAvoiding={false}>
       <Animated.View style={[animatedBgStyle, styles.background]}>
         {/* Decorative elements */}
         <Box style={StyleSheet.absoluteFillObject}>
@@ -310,7 +308,7 @@ export function ProfileScreen(): React.ReactElement {
           <Box h={Theme.spacing.xxxl} />
         </ScrollView>
       </Animated.View>
-    </View>
+    </ScreenContainer>
   );
 }
 

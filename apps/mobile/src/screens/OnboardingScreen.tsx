@@ -11,7 +11,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { useNavigation } from '@react-navigation/native';
-import { Box, Text, Input, Button, Icon } from '../components/primitives';
+import { Box, Text, Input, Button, Icon, ScreenContainer } from '../components/primitives';
 import { IconName } from '../components/primitives/Icon';
 import { Theme, Easings } from '../theme';
 import { useProfileStore } from '../store/profileStore';
@@ -79,12 +79,7 @@ export function OnboardingScreen(): React.ReactElement {
   };
 
   return (
-    <View style={styles.container}>
-      <ScrollView
-        contentContainerStyle={styles.scrollContent}
-        keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}
-      >
+    <ScreenContainer edges={['top', 'bottom']} scroll>
         <Animated.View style={animatedStyle}>
           {/* Header */}
           <View style={styles.headerRow}>
@@ -182,8 +177,7 @@ export function OnboardingScreen(): React.ReactElement {
             />
           </Box>
         </Animated.View>
-      </ScrollView>
-    </View>
+    </ScreenContainer>
   );
 }
 

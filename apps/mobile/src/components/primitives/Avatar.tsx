@@ -11,7 +11,7 @@ import Animated, {
   withTiming,
   withRepeat,
   Easing,
-  interpolateColor,
+  interpolate,
 } from 'react-native-reanimated';
 import { Box } from './Box';
 import { Icon } from './Icon';
@@ -123,8 +123,8 @@ export const Avatar = memo(
     const ringPulse = useSharedValue(0);
 
     const animatedSpeakStyle = useAnimatedStyle(() => {
-      const scale = interpolateColor(speakProgress.value, [0, 0.5, 1], [1, 1.1, 1]);
-      const opacity = interpolateColor(speakProgress.value, [0, 0.5, 1], [0.4, 1, 0.4]);
+      const scale = interpolate(speakProgress.value, [0, 0.5, 1], [1, 1.1, 1]);
+      const opacity = interpolate(speakProgress.value, [0, 0.5, 1], [0.4, 1, 0.4]);
       return {
         transform: [{ scale }],
         opacity,
@@ -132,8 +132,8 @@ export const Avatar = memo(
     });
 
     const animatedRingStyle = useAnimatedStyle(() => {
-      const scale = interpolateColor(ringPulse.value, [0, 1], [1, 1.15]);
-      const opacity = interpolateColor(ringPulse.value, [0, 1], [1, 0.3]);
+      const scale = interpolate(ringPulse.value, [0, 1], [1, 1.15]);
+      const opacity = interpolate(ringPulse.value, [0, 1], [1, 0.3]);
       return {
         transform: [{ scale }],
         opacity,

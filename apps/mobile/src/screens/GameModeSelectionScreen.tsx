@@ -1,94 +1,97 @@
 /**
  * Mafia: After Dark - Game Mode Selection Screen
- * Choose from six distinct game modes
+ * Editorial selection of the six game modes, syncing directly to room settings.
  */
 
-import React, { useEffect } from 'react';
-import { View, FlatList, TouchableOpacity } from 'react-native';
+import React, { useState, useEffect } from 'react';
+import { View, TouchableOpacity } from 'react-native';
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
   withTiming,
   withSpring,
-  withDelay,
-  Easing,
-  interpolateColor,
 } from 'react-native-reanimated';
-import { Box, Text, Button, Icon, Card } from '../components/primitives';
-import { Theme, AnimationPresets, Easings } from '../theme';
-import { useNavigation, useRoute } from '@react-navigation/native';
+import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
+import { Text, Button, Icon, ScreenContainer, IconName } from '../components/primitives';
+import { Theme, Easings } from '../theme';
 import { GameMode } from '@mafia-after-dark/shared';
 import { RootStackParamList } from '../navigation/types';
-import { RouteProp } from '@react-navigation/native';
+import { useGameStore } from '../store/gameStore';
+import { socketService } from '../services/socketService';
 
 type RouteParams = RouteProp<RootStackParamList, 'GameModeSelection'>;
 
-const GAME_MODES_DATA = [
+interface ModeDefinition {
+  id: GameMode;
+  label: string;
+  tagline: string;
+  description: string;
+  icon: IconName;
+  players: string;
+  duration: string;
+  complexity: string;
+}
+
+const GAME_MODES_DATA: ModeDefinition[] = [
   {
     id: 'classic',
     label: 'Classic Mafia',
-    description: 'The traditional experience. Balanced roles, standard phases, pure deduction.',
-    icon: 'cards-club',
-    color: 'brandPrimary',
-    players: '7-15',
-    duration: '20-40 min',
+    tagline: 'Balanced Deduction',
+    description: 'Traditional Mafia rules with Citizen, Police, Doctor, Mafia, and Jester.',
+    icon: 'shield-check',
+    players: '7–15',
+    duration: '20–40m',
     complexity: 'Standard',
-    roles: ['Citizen', 'Police', 'Doctor', 'Mafia', 'Jester'],
   },
   {
     id: 'quick',
     label: 'Quick Match',
-    description: 'Fast-paced games for 5-7 players. Short phases, immediate action.',
-    icon: 'timer-sand',
-    color: 'faction-town-primary',
-    players: '5-7',
-    duration: '10-15 min',
+    tagline: 'Rapid Session',
+    description: 'Fast-paced 5–7 player games with brisk night and discussion timers.',
+    icon: 'timer',
+    players: '5–7',
+    duration: '10–15m',
     complexity: 'Simple',
-    roles: ['Citizen', 'Police', 'Doctor', 'Mafia'],
   },
   {
     id: 'mystery',
     label: 'Mystery Mode',
-    description: 'Roles hidden until revealed. Uncertainty and surprise every round.',
-    icon: 'question-mark',
-    color: 'faction-neutral-primary',
-    players: '7-12',
-    duration: '15-25 min',
+    tagline: 'Uncharted Roster',
+    description: 'Roles remain concealed until revealed; no two nights read alike.',
+    icon: 'help-circle',
+    players: '7–12',
+    duration: '15–25m',
     complexity: 'Moderate',
-    roles: ['Random Town', 'Random Mafia', 'Random Neutral'],
   },
   {
     id: 'advanced',
     label: 'Advanced Mode',
-    description: 'Full role set with complex interactions. For experienced players.',
-    icon: 'chess-king',
-    color: 'faction-mafia-primary',
-    players: '9-15',
-    duration: '30-50 min',
+    tagline: 'Full 11-Role Pool',
+    description: 'Vigilante, Spy, Mayor, Assassin, Survivor, and Executioner enter play.',
+    icon: 'crown',
+    players: '9–15',
+    duration: '30–50m',
     complexity: 'Complex',
-    roles: ['All 11 roles available'],
   },
   {
     id: 'chaos',
     label: 'Chaos Mode',
-    description: 'Maximum roles, unpredictable gameplay. Anything can happen.',
-    icon: 'atom',
-    color: 'status-warning',
-    players: '10-15',
-    duration: '25-40 min',
+    tagline: 'High Variance',
+    description: 'Expanded special role counts and unpredictable faction dynamics.',
+    icon: 'sparkles',
+    players: '10–16',
+    duration: '25–40m',
     complexity: 'Chaotic',
-    roles: ['All roles, increased counts'],
   },
   {
     id: 'custom',
     label: 'Custom Mode',
-    description: 'Build your own game. Select roles, counts, and rules.',
+    tagline: 'Host Handcrafted',
+    description: 'Set exact counts for every role in the Role Configuration screen.',
     icon: 'cog',
-    color: 'textTertiary',
-    players: '5-15',
+    players: '5–16',
     duration: 'Variable',
     complexity: 'Custom',
-    roles: ['Your choice'],
   },
 ];
 
@@ -96,9 +99,11 @@ export function GameModeSelectionScreen(): React.ReactElement {
   const navigation = useNavigation();
   const route = useRoute<RouteParams>();
   const { isHost, roomCode } = route.params;
+  const currentMode = useGameStore((s) => s.currentRoom?.settings?.gameMode || 'classic');
+  const [selectedMode, setSelectedMode] = useState<GameMode>(currentMode);
 
   const listOpacity = useSharedValue(0);
-  const listTranslateY = useSharedValue(40);
+  const listTranslateY = useSharedValue(16);
 
   const animatedListStyle = useAnimatedStyle(() => ({
     opacity: listOpacity.value,
@@ -106,188 +111,149 @@ export function GameModeSelectionScreen(): React.ReactElement {
   }));
 
   useEffect(() => {
-    listOpacity.value = withTiming(1, { duration: 600, easing: Easings.smoothOut });
-    listTranslateY.value = withSpring(0, { damping: 18, stiffness: 150 });
-  }, []);
+    listOpacity.value = withTiming(1, { duration: 350, easing: Easings.smoothOut });
+    listTranslateY.value = withSpring(0, { damping: 20, stiffness: 180 });
+  }, [listOpacity, listTranslateY]);
 
-  const handleSelectMode = (modeId: string) => {
-    if (modeId === 'custom') {
-      navigation.navigate('RoleConfiguration', { roomCode: roomCode || '' });
+  const handleConfirm = () => {
+    if (isHost && roomCode) {
+      socketService.updateRoomSettings({ gameMode: selectedMode });
+    }
+    if (selectedMode === 'custom' && roomCode) {
+      navigation.navigate('RoleConfiguration', { roomCode });
     } else {
-      // Apply mode and go to role configuration
-      navigation.navigate('RoleConfiguration', { roomCode: roomCode || '' });
+      navigation.goBack();
     }
   };
 
   return (
-    <View style={{ flex: 1, backgroundColor: Theme.semanticColors.background }}>
-      <Box style={{ flex: 1, paddingHorizontal: Theme.spacing.xl, paddingVertical: Theme.spacing.xl }}>
-        {/* Header */}
-        <Box style={{ flexDirection: 'row', alignItems: 'center', gap: Theme.spacing.md, marginBottom: Theme.spacing.xl }}>
-          <TouchableOpacity onPress={() => navigation.goBack()}>
-            <Box w={44} h={44} rounded="round" bg="surfaceElevated" align="center" justify="center">
-              <Icon name="chevron-left" size="lg" color="textPrimary" />
-            </Box>
+    <ScreenContainer
+      scroll
+      header={
+        <View
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            paddingHorizontal: Theme.spacing.lg,
+            paddingVertical: Theme.spacing.md,
+            borderBottomWidth: Theme.borderWidth.hairline,
+            borderBottomColor: Theme.semanticColors.borderSubtle,
+          }}
+        >
+          <TouchableOpacity
+            onPress={() => navigation.goBack()}
+            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+            style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginRight: Theme.spacing.sm }}
+          >
+            <Icon name="arrow-left" size={22} color="textPrimary" />
           </TouchableOpacity>
-          <Box>
-            <Text variant="screenTitle" style={{ color: Theme.semanticColors.textPrimary }}>
+          <View style={{ flex: 1 }}>
+            <Text variant="screenTitleSmall" color="textPrimary">
               Game Mode
             </Text>
-            <Text variant="labelSmall" style={{ color: Theme.semanticColors.textMuted }}>
-              Choose your experience
+            <Text variant="bodySmall" color="textSecondary">
+              Select the ruleset for this gathering
             </Text>
-          </Box>
-        </Box>
-
-        {/* Mode list */}
-        <Animated.FlatList
-          style={animatedListStyle}
-          data={GAME_MODES_DATA}
-          renderItem={({ item, index }) => (
-            <ModeCard
-              key={item.id}
-              mode={item}
-              index={index}
-              onPress={() => handleSelectMode(item.id)}
-            />
-          )}
-          keyExtractor={item => item.id}
-          contentContainerStyle={{ gap: Theme.spacing.md, paddingBottom: Theme.spacing.xl }}
-          showsVerticalScrollIndicator={false}
-        />
-      </Box>
-    </View>
-  );
-}
-
-function ModeCard({ mode, index, onPress }: { mode: typeof GAME_MODES_DATA[0]; index: number; onPress: () => void }) {
-  const pressScale = useSharedValue(1);
-  const animatedBorderColor = useSharedValue<string>(Theme.semanticColors.borderDefault);
-
-  const colorMap: Record<string, string> = {
-    brandPrimary: Theme.semanticColors.brandPrimary,
-    'faction-town-primary': Theme.semanticColors.faction.town.primary,
-    'faction-neutral-primary': Theme.semanticColors.faction.neutral.primary,
-    'faction-mafia-primary': Theme.semanticColors.faction.mafia.primary,
-    'status-warning': Theme.semanticColors.status.warning,
-    textTertiary: Theme.semanticColors.textTertiary,
-  };
-
-  const modeColor = colorMap[mode.color] || Theme.semanticColors.brandPrimary;
-
-  const animatedStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: pressScale.value }],
-    borderColor: animatedBorderColor.value,
-  }));
-
-  const handlePressIn = () => {
-    pressScale.value = withSpring(0.98, AnimationPresets.buttonPress);
-    animatedBorderColor.value = withTiming(modeColor, { duration: 150 });
-  };
-
-  const handlePressOut = () => {
-    pressScale.value = withSpring(1, AnimationPresets.buttonRelease);
-    animatedBorderColor.value = withTiming(Theme.semanticColors.borderDefault, { duration: 150 });
-  };
-
-  return (
-    <Animated.View style={animatedStyle}>
-      <TouchableOpacity
-        onPress={onPress}
-        onPressIn={handlePressIn}
-        onPressOut={handlePressOut}
-        activeOpacity={1}
-        style={{ width: '100%' }}
-      >
-        <Card variant="outlined" style={{ padding: Theme.spacing.lg, flexDirection: 'row', gap: Theme.spacing.lg }}>
-          {/* Mode icon */}
-          <Box
-            w={64}
-            h={64}
-            rounded="round"
-            bg={modeColor + '20'}
-            align="center"
-            justify="center"
+          </View>
+        </View>
+      }
+      footer={
+        isHost ? (
+          <View
             style={{
-              borderWidth: 2,
-              borderColor: modeColor,
+              paddingHorizontal: Theme.spacing.lg,
+              paddingTop: Theme.spacing.md,
+              paddingBottom: Theme.spacing.sm,
+              borderTopWidth: Theme.borderWidth.hairline,
+              borderTopColor: Theme.semanticColors.borderDefault,
+              backgroundColor: Theme.semanticColors.background,
             }}
           >
-            <Icon name={mode.icon as any} size="xl" color={modeColor as any} />
-          </Box>
-
-          {/* Mode info */}
-          <Box flex={1} style={{ justifyContent: 'center', minWidth: 0 }}>
-            <Box style={{ flexDirection: 'row', alignItems: 'center', gap: Theme.spacing.sm, marginBottom: Theme.spacing.xs }}>
-              <Text variant="body" style={{ color: Theme.semanticColors.textPrimary, fontWeight: '600', fontSize: Theme.fontSizes.h5 }}>
-                {mode.label}
-              </Text>
-              <Box
-                style={{
-                  paddingHorizontal: Theme.spacing.xs,
-                  paddingVertical: 2,
-                  backgroundColor: Theme.semanticColors.surfaceOverlay,
-                  borderRadius: Theme.borderRadius.xs,
-                }}
-              >
-                <Text variant="labelXSmall" style={{ color: Theme.semanticColors.textMuted, textTransform: 'uppercase' }}>
-                  {mode.complexity}
-                </Text>
-              </Box>
-            </Box>
-
-            <Text variant="bodySmall" style={{ color: Theme.semanticColors.textSecondary, marginBottom: Theme.spacing.md }}>
-              {mode.description}
-            </Text>
-
-            <Box style={{ flexDirection: 'row', gap: Theme.spacing.lg }}>
-              <Box style={{ flexDirection: 'row', alignItems: 'center', gap: Theme.spacing.xs }}>
-                <Icon name="account-group" size="sm" color="textMuted" />
-                <Text variant="labelSmall" style={{ color: Theme.semanticColors.textMuted }}>
-                  {mode.players}
-                </Text>
-              </Box>
-              <Box style={{ flexDirection: 'row', alignItems: 'center', gap: Theme.spacing.xs }}>
-                <Icon name="timer" size="sm" color="textMuted" />
-                <Text variant="labelSmall" style={{ color: Theme.semanticColors.textMuted }}>
-                  {mode.duration}
-                </Text>
-              </Box>
-            </Box>
-
-            {/* Key roles */}
-            <Box style={{ marginTop: Theme.spacing.md, flexDirection: 'row', flexWrap: 'wrap', gap: Theme.spacing.xs }}>
-              {mode.roles.slice(0, 5).map((role, i) => (
-                <Box
-                  key={i}
+            <Button
+              variant="primary"
+              size="lg"
+              fullWidth
+              label={selectedMode === 'custom' ? 'Configure Custom Roles' : 'Apply Game Mode'}
+              onPress={handleConfirm}
+            />
+          </View>
+        ) : undefined
+      }
+    >
+      <Animated.View style={animatedListStyle}>
+        {GAME_MODES_DATA.map((mode, index) => {
+          const isSelected = selectedMode === mode.id;
+          return (
+            <TouchableOpacity
+              key={mode.id}
+              activeOpacity={0.75}
+              disabled={!isHost}
+              onPress={() => setSelectedMode(mode.id)}
+              style={{
+                paddingVertical: Theme.spacing.lg,
+                paddingHorizontal: Theme.spacing.md,
+                borderBottomWidth: index < GAME_MODES_DATA.length - 1 ? Theme.borderWidth.hairline : 0,
+                borderBottomColor: Theme.semanticColors.borderSubtle,
+                borderLeftWidth: 3,
+                borderLeftColor: isSelected ? Theme.semanticColors.brandPrimary : 'transparent',
+                backgroundColor: isSelected
+                  ? Theme.semanticColors.brandPrimary + '12'
+                  : 'transparent',
+              }}
+              testID={`mode-option-${mode.id}`}
+            >
+              <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: Theme.spacing.md }}>
+                <View
                   style={{
-                    paddingHorizontal: Theme.spacing.xs,
-                    paddingVertical: 2,
-                    backgroundColor: Theme.semanticColors.surfaceOverlay,
-                    borderRadius: Theme.borderRadius.xs,
-                    borderWidth: Theme.borderWidth.hairline,
-                    borderColor: Theme.semanticColors.borderDefault,
+                    width: 40,
+                    height: 40,
+                    borderRadius: Theme.borderRadius.md,
+                    backgroundColor: isSelected
+                      ? Theme.semanticColors.brandPrimary + '24'
+                      : Theme.semanticColors.surface,
+                    alignItems: 'center',
+                    justifyContent: 'center',
                   }}
                 >
-                  <Text variant="labelXSmall" style={{ color: Theme.semanticColors.textMuted }}>
-                    {role}
-                  </Text>
-                </Box>
-              ))}
-              {mode.roles.length > 5 && (
-                <Box style={{ paddingHorizontal: Theme.spacing.xs, paddingVertical: 2, backgroundColor: Theme.semanticColors.surfaceOverlay, borderRadius: Theme.borderRadius.xs }}>
-                  <Text variant="labelXSmall" style={{ color: Theme.semanticColors.textMuted }}>
-                    +{mode.roles.length - 5} more
-                  </Text>
-                </Box>
-              )}
-            </Box>
-          </Box>
+                  <Icon
+                    name={mode.icon}
+                    size={20}
+                    color={isSelected ? 'brandPrimary' : 'textSecondary'}
+                  />
+                </View>
 
-          {/* Chevron */}
-          <Icon name="chevron-right" size="lg" color="textMuted" />
-        </Card>
-      </TouchableOpacity>
-    </Animated.View>
+                <View style={{ flex: 1 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                    <Text
+                      variant="sectionHeadingSmall"
+                      style={{
+                        color: isSelected
+                          ? Theme.semanticColors.brandPrimary
+                          : Theme.semanticColors.textPrimary,
+                      }}
+                    >
+                      {mode.label}
+                    </Text>
+                    {isSelected ? (
+                      <Icon name="check-circle" size={18} color="brandPrimary" />
+                    ) : null}
+                  </View>
+
+                  <Text variant="labelXSmall" color="textMuted" style={{ marginTop: 2 }}>
+                    {mode.tagline} • {mode.players} players • {mode.duration}
+                  </Text>
+
+                  <Text variant="bodySmall" color="textSecondary" style={{ marginTop: Theme.spacing.xs }}>
+                    {mode.description}
+                  </Text>
+                </View>
+              </View>
+            </TouchableOpacity>
+          );
+        })}
+      </Animated.View>
+    </ScreenContainer>
   );
 }
+
+export default GameModeSelectionScreen;

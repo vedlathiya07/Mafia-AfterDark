@@ -7,6 +7,7 @@ import React, { useEffect } from 'react';
 import { NavigationContainer, DarkTheme as NavigationDarkTheme } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useGameStore } from '../store/gameStore';
 import { useProfileStore } from '../store/profileStore';
 import { Theme } from '../theme';
@@ -31,6 +32,7 @@ import { RoleLibraryScreen } from '../screens/RoleLibraryScreen';
 import { AchievementsScreen } from '../screens/AchievementsScreen';
 import { MatchHistoryScreen } from '../screens/MatchHistoryScreen';
 import { HowToPlayScreen } from '../screens/HowToPlayScreen';
+import { IconDiagnosticScreen } from '../screens/IconDiagnosticScreen';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 const Tab = createBottomTabNavigator<GameTabParamList>();
@@ -49,8 +51,8 @@ const darkTheme = {
 };
 
 function GameTabNavigator(): React.ReactElement {
-  const { currentPhase } = useGameStore();
-  const inGame = currentPhase !== 'lobby';
+  const insets = useSafeAreaInsets();
+  const bottomInset = Math.max(insets.bottom, 8);
 
   return (
     <Tab.Navigator
@@ -61,8 +63,9 @@ function GameTabNavigator(): React.ReactElement {
           backgroundColor: Theme.semanticColors.surface,
           borderTopWidth: Theme.borderWidth.hairline,
           borderTopColor: Theme.semanticColors.borderDefault,
-          height: Theme.heights.tabBar,
-          paddingBottom: 8,
+          height: Theme.heights.tabBar + bottomInset,
+          paddingTop: 6,
+          paddingBottom: bottomInset,
         },
         tabBarLabelStyle: {
           fontSize: Theme.fontSizes.labelXS,
@@ -162,6 +165,9 @@ export function AppNavigator(): React.ReactElement {
             <Stack.Screen name="Achievements" component={AchievementsScreen} />
             <Stack.Screen name="MatchHistory" component={MatchHistoryScreen} />
             <Stack.Screen name="HowToPlay" component={HowToPlayScreen} />
+            {__DEV__ ? (
+              <Stack.Screen name="IconDiagnostic" component={IconDiagnosticScreen} />
+            ) : null}
           </>
         )}
       </Stack.Navigator>

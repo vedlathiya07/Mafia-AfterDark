@@ -23,6 +23,7 @@ export type RootStackParamList = {
   HowToPlay: undefined;
   MatchDetail: { matchId: string };
   RoleDetail: { roleId: string };
+  IconDiagnostic: undefined;
 };
 
 export type AuthStackParamList = {
