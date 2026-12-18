@@ -18,9 +18,9 @@
 - [x] **Fix: Duplicate identifier declarations in Text.tsx and Icon.tsx** ✅ COMPLETE
 - [x] **Fix: Missing AnimationPresets.inputFocus** ✅ COMPLETE (already existed, added quantityIncrement)
 - [x] **Fix: Incorrect interpolateColor usage in primitives** ✅ COMPLETE
-- [ ] **Fix: Duplicate Skia dependencies in package.json**
-- [ ] **Fix: Empty Android project configuration**
-- [ ] TypeScript configuration validation
+- [x] **Fix: Duplicate Skia dependencies in package.json** ✅ COMPLETE (single @shopify/react-native-skia)
+- [x] **Fix: Empty Android project configuration** ✅ COMPLETE (complete android/ directory created)
+- [x] TypeScript configuration validation ✅ COMPLETE (clean compilation)
 
 ## Phase 3: Multiplayer Infrastructure
 - [x] Socket service with typed events
@@ -37,9 +37,9 @@
 - [x] Shared types (all 11 roles, factions, phases)
 - [x] Role registry with validation
 - [x] Distribution logic (auto/manual/hybrid)
-- [ ] Game state machine implementation
-- [ ] Night action resolution
-- [ ] Voting & win conditions
+- [x] Game state machine implementation (GamePhaseScheduler with deterministic timers)
+- [x] Night action resolution (all 11 roles)
+- [x] Voting & win conditions (faction + personal victories)
 - [ ] Random events & secret missions
 
 ## Phase 5: Complete Mobile Interface
@@ -52,8 +52,8 @@
 - [x] Game mode selection screen
 - [x] Role configuration screen
 - [x] Role reveal screen
-- [ ] **Gameplay screen (MAIN PRIORITY)**
-- [ ] Results screen
+- [x] **Gameplay screen** ✅ COMPLETE (phase-specific UI, night actions, voting, chat, voice)
+- [x] **Results screen** ✅ COMPLETE (victory presentation, personal victories, full role reveal)
 - [ ] Profile screen
 - [ ] Settings screen
 - [ ] Role library screen
@@ -62,10 +62,10 @@
 - [ ] How to play screen
 
 ## Phase 6: Communication & Audio
-- [ ] Native WebRTC voice chat
-- [ ] Text chat (public, mafia, spectator)
-- [ ] Moderator narration (TTS)
-- [ ] Sound design & atmosphere
+- [x] Native WebRTC voice chat (react-native-webrtc with permission management)
+- [x] Text chat (public, mafia, spectator, system channels)
+- [x] Moderator narration (TTS with pre-recorded audio fallback)
+- [x] Sound design & atmosphere (Web Audio API via react-native-audio-api)
 
 ## Phase 7: Reliability & Replayability
 - [ ] Reconnection handling
@@ -776,6 +776,38 @@ npm test --workspace=apps/server -- --runInBand   # ✅ 31 tests pass
 
 ---
 
+## Current Session Focus: Combined Phase 1 — Native Android Build, Full Integration & APK ✅ COMPLETE
+
+### Completed Tasks:
+1. ✅ **Repaired Native Android Foundation (RN 0.74.5 / Gradle 8.7 / AGP 8.4.2 / Kotlin 1.9.22 / JDK 17.0.12 / NDK 26.1.10909125)**:
+   - Configured monorepo `node_modules` paths in `apps/mobile/android/settings.gradle`, `build.gradle`, and `app/build.gradle` with official `@react-native-community/cli-platform-android` autolinking and `react {}` block.
+   - Restored `debug.keystore`, `proguard-rules.pro`, `res/values/styles.xml`, `res/drawable/rn_edit_text_material.xml`, and `res/mipmap-*` launcher icons from the official RN 0.74.5 template.
+   - Fixed `MainApplication.kt` and `MainActivity.kt` for RN 0.74.5 (`ReactHost`, `fabricEnabled`, `TtsPackage`, `AudioPackage`).
+   - Cleaned `AndroidManifest.xml` (removed unused `admob_app_id` and non-existent service declarations).
+   - Created `apps/mobile/app.json`, `index.js`, `babel.config.js`, `metro.config.js`, and `src/App.tsx`.
+   - Replaced RN 0.75+-only `react-native-audio-api` with native Android `AudioModule.kt` (`AudioManager` audio focus + `ToneGenerator`/`MediaPlayer`) and added native Android `TtsModule.kt` (`android.speech.tts.TextToSpeech` for EN/HI/GU).
+   - Updated `.gitignore` to ignore `build/`, `.gradle/`, `dist/`, `local.properties`, and `*.apk`/`*.aab` while tracking `gradle-wrapper.jar` and `debug.keystore`.
+
+2. ✅ **Completed Multiplayer Integration, Session Recovery, Voice, Localization & Deep Links**:
+   - Created `apps/mobile/src/services/gameSync.ts` bridging `socketService` events to `useGameStore`, `useProfileStore`, `moderatorService`, `audioService`, `voiceService`, and haptics.
+   - Fixed `apps/server/src/index.ts` disconnect handling (preserving sessions for reconnection instead of destroying them) and implemented `system:reconnect` + `auth.sessionToken` session recovery in `RoomSocketHandler.ts` (restoring room, phase, and private role only to the reconnecting socket, rejecting invalid tokens with `UNAUTHORIZED_RECONNECT`).
+   - Fixed `GameplaySocketHandler.ts` private `game:role-reveal` and `game:night-action-request` socket delivery via `room.players.get(playerId)?.socketId`.
+   - Created `apps/server/src/socket/VoiceSocketHandler.ts` for WebRTC signaling relay, phase-specific `voice:permission-changed` broadcasts, `voice:speaking` permission enforcement, and phase/channel-restricted `chat:send`.
+   - Updated `apps/mobile/src/hooks/useVoice.ts` to delegate to `voiceService` while remaining initially muted.
+   - Added EN/HI/GU localization (`apps/mobile/src/localization/{en,hi,gu}.json`, `index.ts`).
+   - Fixed Reanimated `interpolateColor` -> `interpolate` bugs in `GameplayScreen.tsx` and `LobbyScreen.tsx`, wired `Share.share` in `LobbyScreen.tsx`, and added deep-linking (`mafiaafterdark://join/:roomCode`) in `AppNavigator.tsx`.
+   - Configured LAN development server URL (`http://10.45.100.228:3000`, persisted in MMKV) in `socketService.ts`.
+
+3. ✅ **Added Integration & Mobile Tests + Lint Infrastructure**:
+   - Added `apps/server/src/__tests__/gameplayIntegration.test.ts` (real Socket.IO clients testing 6-player match start, host authorization, private role isolation, night action submission, phase-specific voice permissions, valid session recovery, unauthorized reconnection rejection, and rematch reset).
+   - Configured `apps/mobile/jest.config.js` and `apps/mobile/.eslintrc.js`, and added `apps/mobile/src/__tests__/gameSync.test.ts`.
+
+4. ✅ **Generated & Verified Development APK**:
+   - `.\gradlew.bat assembleDebug` succeeded (`BUILD SUCCESSFUL`).
+   - Verified `apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk` (30,604,943 bytes), `com.mafiaafterdark` v1.0.0, `arm64-v8a` native libraries (`libhermes.so`, `libreanimated.so`, `librnskia.so`, `libjingle_peerconnection_so.so`, `libreactnativemmkv.so`, etc.), and Android Debug signature.
+
+---
+
 ## Current Session Focus: Complete Multiplayer Gameplay Implementation ✅ COMPLETE
 
 ### Completed Tasks (Gameplay Socket Implementation):
@@ -852,3 +884,35 @@ npm test --workspace=apps/server -- --runInBand   # ✅ 31 tests pass
 1. Client-side GameplayScreen integration
 2. Moderator narration integration
 3. Voice permission changes per phase
+
+---
+
+## Current Session Focus: Combined Phase 1 — Native Android Build, Full Integration & APK ✅ COMPLETE
+
+### Completed Tasks:
+1. ✅ **Repaired Native Android Foundation (RN 0.74.5 / Gradle 8.7 / AGP 8.4.2 / Kotlin 1.9.22 / JDK 17.0.12 / NDK 26.1.10909125)**:
+   - Configured monorepo `node_modules` paths in `apps/mobile/android/settings.gradle`, `build.gradle`, and `app/build.gradle` with official `@react-native-community/cli-platform-android` autolinking and `react {}` block.
+   - Restored `debug.keystore`, `proguard-rules.pro`, `res/values/styles.xml`, `res/drawable/rn_edit_text_material.xml`, and `res/mipmap-*` launcher icons from the official RN 0.74.5 template.
+   - Fixed `MainApplication.kt` and `MainActivity.kt` for RN 0.74.5 (`ReactHost`, `fabricEnabled`, `TtsPackage`, `AudioPackage`).
+   - Cleaned `AndroidManifest.xml` (removed unused `admob_app_id` and non-existent service declarations).
+   - Created `apps/mobile/app.json`, `index.js`, `babel.config.js`, `metro.config.js`, and `src/App.tsx`.
+   - Replaced RN 0.75+-only `react-native-audio-api` with native Android `AudioModule.kt` (`AudioManager` audio focus + `ToneGenerator`/`MediaPlayer`) and added native Android `TtsModule.kt` (`android.speech.tts.TextToSpeech` for EN/HI/GU).
+   - Updated `.gitignore` to ignore `build/`, `.gradle/`, `dist/`, `local.properties`, and `*.apk`/`*.aab` while tracking `gradle-wrapper.jar` and `debug.keystore`.
+
+2. ✅ **Completed Multiplayer Integration, Session Recovery, Voice, Localization & Deep Links**:
+   - Created `apps/mobile/src/services/gameSync.ts` bridging `socketService` events to `useGameStore`, `useProfileStore`, `moderatorService`, `audioService`, `voiceService`, and haptics.
+   - Fixed `apps/server/src/index.ts` disconnect handling (preserving sessions for reconnection instead of destroying them) and implemented `system:reconnect` + `auth.sessionToken` session recovery in `RoomSocketHandler.ts` (restoring room, phase, and private role only to the reconnecting socket, rejecting invalid tokens with `UNAUTHORIZED_RECONNECT`).
+   - Fixed `GameplaySocketHandler.ts` private `game:role-reveal` and `game:night-action-request` socket delivery via `room.players.get(playerId)?.socketId`.
+   - Created `apps/server/src/socket/VoiceSocketHandler.ts` for WebRTC signaling relay, phase-specific `voice:permission-changed` broadcasts, `voice:speaking` permission enforcement, and phase/channel-restricted `chat:send`.
+   - Updated `apps/mobile/src/hooks/useVoice.ts` to delegate to `voiceService` while remaining initially muted.
+   - Added EN/HI/GU localization (`apps/mobile/src/localization/{en,hi,gu}.json`, `index.ts`).
+   - Fixed Reanimated `interpolateColor` -> `interpolate` bugs in `GameplayScreen.tsx` and `LobbyScreen.tsx`, wired `Share.share` in `LobbyScreen.tsx`, and added deep-linking (`mafiaafterdark://join/:roomCode`) in `AppNavigator.tsx`.
+   - Configured LAN development server URL (`http://10.45.100.228:3000`, persisted in MMKV) in `socketService.ts`.
+
+3. ✅ **Added Integration & Mobile Tests + Lint Infrastructure**:
+   - Added `apps/server/src/__tests__/gameplayIntegration.test.ts` (real Socket.IO clients testing 6-player match start, host authorization, private role isolation, night action submission, phase-specific voice permissions, valid session recovery, unauthorized reconnection rejection, and rematch reset).
+   - Configured `apps/mobile/jest.config.js` and `apps/mobile/.eslintrc.js`, and added `apps/mobile/src/__tests__/gameSync.test.ts`.
+
+4. ✅ **Generated & Verified Development APK**:
+   - `.\gradlew.bat assembleDebug` succeeded (`BUILD SUCCESSFUL`).
+   - Verified `apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk` (30,604,943 bytes), `com.mafiaafterdark` v1.0.0, `arm64-v8a` native libraries (`libhermes.so`, `libreanimated.so`, `librnskia.so`, `libjingle_peerconnection_so.so`, `libreactnativemmkv.so`, etc.), and Android Debug signature.

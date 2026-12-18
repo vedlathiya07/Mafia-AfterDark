@@ -160,9 +160,10 @@ export function initializeGameplaySocketHandlers(io: SocketIOServer): void {
         // Emit role reveal to each player privately
         if (result.gameState && result.matchId) {
           for (const [playerId, gamePlayer] of result.gameState.players) {
-            const playerSocket = await io.in(playerId).fetchSockets();
-            if (playerSocket.length > 0) {
-              playerSocket[0].emit('game:role-reveal', toPrivateRoleReveal(gamePlayer));
+            const roomPlayer = room.players.get(playerId);
+            const playerSocket = roomPlayer?.socketId ? io.sockets.sockets.get(roomPlayer.socketId) : undefined;
+            if (playerSocket) {
+              playerSocket.emit('game:role-reveal', toPrivateRoleReveal(gamePlayer));
             }
           }
 
@@ -575,7 +576,9 @@ export function emitNightActionRequests(matchId: string, io: SocketIOServer): vo
     const timeRemaining = Math.max(0, state.phaseEndsAt - Date.now());
 
     // Find player's socket and emit
-    const playerSocket = io.sockets.sockets.get(player.id);
+    const room = roomManager.getRoom(match.roomId);
+    const roomPlayer = room?.players.get(player.id);
+    const playerSocket = roomPlayer?.socketId ? io.sockets.sockets.get(roomPlayer.socketId) : undefined;
     if (playerSocket) {
       playerSocket.emit('game:night-action-request', {
         actions: [actionType],

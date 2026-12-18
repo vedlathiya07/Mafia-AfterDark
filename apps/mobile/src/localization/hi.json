@@ -1,0 +1,110 @@
+{
+  "app": {
+    "name": "माफिया: आफ्टर डार्क",
+    "tagline": "अंधेरे में किसी पर भरोसा न करें"
+  },
+  "common": {
+    "cancel": "रद्द करें",
+    "confirm": "पुष्टि करें",
+    "save": "सहेजें",
+    "close": "बंद करें",
+    "back": "वापस",
+    "next": "अगला",
+    "done": "पूर्ण",
+    "loading": "लोड हो रहा है...",
+    "error": "त्रुटि",
+    "retry": "पुनः प्रयास करें"
+  },
+  "home": {
+    "createRoom": "कमरा बनाएं",
+    "joinRoom": "कमरे में शामिल हों",
+    "howToPlay": "कैसे खेलें",
+    "roleLibrary": "भूमिका पुस्तकालय",
+    "profile": "प्रोफ़ाइल",
+    "settings": "सेटिंग्स",
+    "quickJoin": "त्वरित जुड़ें"
+  },
+  "lobby": {
+    "roomCode": "कमरा कोड",
+    "players": "खिलाड़ी",
+    "ready": "तैयार",
+    "notReady": "तैयार नहीं",
+    "startGame": "खेल शुरू करें",
+    "leaveRoom": "कमरा छोड़ें",
+    "copyCode": "कोड कॉपी करें",
+    "shareRoom": "कमरा साझा करें",
+    "scanQr": "QR स्कैन करें",
+    "showQr": "QR दिखाएं",
+    "host": "होस्ट",
+    "waitingForPlayers": "खिलाड़ियों की प्रतीक्षा है...",
+    "settings": "कमरे की सेटिंग्स",
+    "gameMode": "गेम मोड",
+    "spectators": "दर्शक"
+  },
+  "phases": {
+    "lobby": "लॉबी",
+    "role-assignment": "भूमिका आवंटन",
+    "role-reveal": "भूमिका प्रकटीकरण",
+    "night": "रात",
+    "dawn": "भोर",
+    "morning": "सुबह",
+    "discussion": "चर्चा",
+    "voting": "मतदान",
+    "revoting": "पुनर्मतदान",
+    "elimination": "निष्कासन",
+    "win-evaluation": "जीत मूल्यांकन",
+    "results": "परिणाम",
+    "rematch": "रीमैच"
+  },
+  "roles": {
+    "citizen": "नागरिक",
+    "police": "पुलिस",
+    "doctor": "डॉक्टर",
+    "mayor": "मेयर",
+    "vigilante": "सतर्क",
+    "spy": "जासूस",
+    "mafia": "माफिया",
+    "jester": "विदूषक",
+    "assassin": "हत्यारा",
+    "survivor": "जीवित",
+    "executioner": "जल्लाद"
+  },
+  "factions": {
+    "town": "शहर",
+    "mafia": "माफिया",
+    "neutral": "तटस्थ"
+  },
+  "gameplay": {
+    "mute": "म्यूट",
+    "unmute": "अनम्यूट",
+    "nightAction": "रात की कार्रवाई",
+    "selectTarget": "लक्ष्य चुनें",
+    "confirmAction": "कार्रवाई की पुष्टि करें",
+    "vote": "मत दें",
+    "abstain": "तटस्थ रहें",
+    "confirmVote": "मत की पुष्टि करें",
+    "eliminated": "निष्कासित",
+    "alive": "जीवित",
+    "chat": "चैट",
+    "sendMessage": "संदेश भेजें..."
+  },
+  "results": {
+    "townWins": "शहर जीत गया!",
+    "mafiaWins": "माफिया जीत गया!",
+    "neutralWins": "तटस्थ विजय!",
+    "draw": "ड्रॉ",
+    "rematch": "रीमैच",
+    "backToHome": "होम पर वापस जाएं"
+  },
+  "settings": {
+    "audio": "ऑडियो",
+    "musicVolume": "संगीत वॉल्यूम",
+    "sfxVolume": "ध्वनि प्रभाव वॉल्यूम",
+    "moderatorVolume": "मॉडरेटर वॉल्यूम",
+    "voiceVolume": "आवाज़ वॉल्यूम",
+    "language": "भाषा",
+    "haptics": "हैप्टिक फीडबैक",
+    "reducedMotion": "कम गति",
+    "serverUrl": "सर्वर URL"
+  }
+}

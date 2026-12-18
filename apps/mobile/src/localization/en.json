@@ -1,0 +1,110 @@
+{
+  "app": {
+    "name": "Mafia: After Dark",
+    "tagline": "Trust no one in the shadows"
+  },
+  "common": {
+    "cancel": "Cancel",
+    "confirm": "Confirm",
+    "save": "Save",
+    "close": "Close",
+    "back": "Back",
+    "next": "Next",
+    "done": "Done",
+    "loading": "Loading...",
+    "error": "Error",
+    "retry": "Retry"
+  },
+  "home": {
+    "createRoom": "Create Room",
+    "joinRoom": "Join Room",
+    "howToPlay": "How to Play",
+    "roleLibrary": "Role Library",
+    "profile": "Profile",
+    "settings": "Settings",
+    "quickJoin": "Quick Join"
+  },
+  "lobby": {
+    "roomCode": "Room Code",
+    "players": "Players",
+    "ready": "Ready",
+    "notReady": "Not Ready",
+    "startGame": "Start Game",
+    "leaveRoom": "Leave Room",
+    "copyCode": "Copy Code",
+    "shareRoom": "Share Room",
+    "scanQr": "Scan QR",
+    "showQr": "Show QR",
+    "host": "Host",
+    "waitingForPlayers": "Waiting for players...",
+    "settings": "Room Settings",
+    "gameMode": "Game Mode",
+    "spectators": "Spectators"
+  },
+  "phases": {
+    "lobby": "Lobby",
+    "role-assignment": "Role Assignment",
+    "role-reveal": "Role Reveal",
+    "night": "Night",
+    "dawn": "Dawn",
+    "morning": "Morning",
+    "discussion": "Discussion",
+    "voting": "Voting",
+    "revoting": "Revoting",
+    "elimination": "Elimination",
+    "win-evaluation": "Win Evaluation",
+    "results": "Results",
+    "rematch": "Rematch"
+  },
+  "roles": {
+    "citizen": "Citizen",
+    "police": "Police",
+    "doctor": "Doctor",
+    "mayor": "Mayor",
+    "vigilante": "Vigilante",
+    "spy": "Spy",
+    "mafia": "Mafia",
+    "jester": "Jester",
+    "assassin": "Assassin",
+    "survivor": "Survivor",
+    "executioner": "Executioner"
+  },
+  "factions": {
+    "town": "Town",
+    "mafia": "Mafia",
+    "neutral": "Neutral"
+  },
+  "gameplay": {
+    "mute": "Mute",
+    "unmute": "Unmute",
+    "nightAction": "Night Action",
+    "selectTarget": "Select Target",
+    "confirmAction": "Confirm Action",
+    "vote": "Vote",
+    "abstain": "Abstain",
+    "confirmVote": "Confirm Vote",
+    "eliminated": "Eliminated",
+    "alive": "Alive",
+    "chat": "Chat",
+    "sendMessage": "Send message..."
+  },
+  "results": {
+    "townWins": "Town Wins!",
+    "mafiaWins": "Mafia Wins!",
+    "neutralWins": "Neutral Victory!",
+    "draw": "Draw",
+    "rematch": "Rematch",
+    "backToHome": "Back to Home"
+  },
+  "settings": {
+    "audio": "Audio",
+    "musicVolume": "Music Volume",
+    "sfxVolume": "SFX Volume",
+    "moderatorVolume": "Moderator Volume",
+    "voiceVolume": "Voice Volume",
+    "language": "Language",
+    "haptics": "Haptic Feedback",
+    "reducedMotion": "Reduced Motion",
+    "serverUrl": "Server URL"
+  }
+}

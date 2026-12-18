@@ -1,0 +1,134 @@
+<resources>
+    <string name="app_name">Mafia: After Dark</string>
+
+    <!-- Permissions -->
+    <string name="permission_microphone_rationale">This app needs microphone access for voice chat during games.</string>
+    <string name="permission_camera_rationale">This app needs camera access to scan QR codes for joining rooms.</string>
+    <string name="permission_bluetooth_rationale">This app needs Bluetooth access for local voice communication.</string>
+
+    <!-- Game modes -->
+    <string name="game_mode_classic">Classic</string>
+    <string name="game_mode_quick">Quick</string>
+    <string name="game_mode_mystery">Mystery</string>
+    <string name="game_mode_advanced">Advanced</string>
+    <string name="game_mode_chaos">Chaos</string>
+    <string name="game_mode_custom">Custom</string>
+
+    <!-- Roles -->
+    <string name="role_citizen">Citizen</string>
+    <string name="role_police">Police</string>
+    <string name="role_doctor">Doctor</string>
+    <string name="role_mayor">Mayor</string>
+    <string name="role_vigilante">Vigilante</string>
+    <string name="role_spy">Spy</string>
+    <string name="role_mafia">Mafia</string>
+    <string name="role_jester">Jester</string>
+    <string name="role_assassin">Assassin</string>
+    <string name="role_survivor">Survivor</string>
+    <string name="role_executioner">Executioner</string>
+
+    <!-- Factions -->
+    <string name="faction_town">Town</string>
+    <string name="faction_mafia">Mafia</string>
+    <string name="faction_neutral">Neutral</string>
+
+    <!-- Game phases -->
+    <string name="phase_lobby">Lobby</string>
+    <string name="phase_role_assignment">Role Assignment</string>
+    <string name="phase_role_reveal">Role Reveal</string>
+    <string name="phase_night">Night</string>
+    <string name="phase_dawn">Dawn</string>
+    <string name="phase_morning">Morning</string>
+    <string name="phase_discussion">Discussion</string>
+    <string name="phase_voting">Voting</string>
+    <string name="phase_revoting">Revoting</string>
+    <string name="phase_elimination">Elimination</string>
+    <string name="phase_win_evaluation">Win Evaluation</string>
+    <string name="phase_results">Results</string>
+    <string name="phase_rematch">Rematch</string>
+
+    <!-- UI strings -->
+    <string name="create_room">Create Room</string>
+    <string name="join_room">Join Room</string>
+    <string name="room_code">Room Code</string>
+    <string name="enter_room_code">Enter 6-character room code</string>
+    <string name="nickname">Nickname</string>
+    <string name="enter_nickname">Enter your nickname</string>
+    <string name="ready">Ready</string>
+    <string name="not_ready">Not Ready</string>
+    <string name="start_game">Start Game</string>
+    <string name="leave_room">Leave Room</string>
+    <string name="copy_code">Copy Code</string>
+    <string name="share_room">Share Room</string>
+    <string name="mute_microphone">Mute Microphone</string>
+    <string name="unmute_microphone">Unmute Microphone</string>
+    <string name="settings">Settings</string>
+    <string name="game_mode">Game Mode</string>
+    <string name="role_configuration">Role Configuration</string>
+    <string name="role_library">Role Library</string>
+    <string name="profile">Profile</string>
+    <string name="statistics">Statistics</string>
+    <string name="achievements">Achievements</string>
+    <string name="match_history">Match History</string>
+    <string name="how_to_play">How to Play</string>
+    <string name="audio_settings">Audio Settings</string>
+    <string name="voice_settings">Voice Settings</string>
+    <string name="accessibility_settings">Accessibility</string>
+    <string name="language">Language</string>
+    <string name="notifications">Notifications</string>
+    <string name="auto_join_voice">Auto Join Voice</string>
+    <string name="show_tutorial">Show Tutorial</string>
+    <string name="reduced_motion">Reduced Motion</string>
+    <string name="animation_intensity">Animation Intensity</string>
+    <string name="export_data">Export Data</string>
+    <string name="import_data">Import Data</string>
+    <string name="clear_data">Clear All Data</string>
+
+    <!-- Gameplay -->
+    <string name="night_action">Night Action</string>
+    <string name="select_target">Select Target</string>
+    <string name="confirm_action">Confirm Action</string>
+    <string name="vote">Vote</string>
+    <string name="abstain">Abstain</string>
+    <string name="confirm_vote">Confirm Vote</string>
+    <string name="revote">Revoting</string>
+    <string name="elimination">Elimination</string>
+    <string name="town_wins">Town Wins!</string>
+    <string name="mafia_wins">Mafia Wins!</string>
+    <string name="assassin_wins">Assassin Wins!</string>
+    <string name="draw">Draw</string>
+    <string name="personal_victory">Personal Victory!</string>
+    <string name="rematch">Rematch</string>
+    <string name="play_again">Play Again</string>
+
+    <!-- Voice -->
+    <string name="voice_connecting">Connecting to voice…</string>
+    <string name="voice_connected">Voice connected</string>
+    <string name="voice_disconnected">Voice disconnected</string>
+    <string name="voice_permission_denied">Microphone permission denied</string>
+    <string name="speaking">Speaking…</string>
+    <string name="muted">Muted</string>
+
+    <!-- Errors -->
+    <string name="error_room_not_found">Room not found</string>
+    <string name="error_room_full">Room is full</string>
+    <string name="error_game_in_progress">Game already in progress</string>
+    <string name="error_nickname_taken">Nickname already taken</string>
+    <string name="error_invalid_room_code">Invalid room code</string>
+    <string name="error_invalid_nickname">Invalid nickname</string>
+    <string name="error_not_host">Only the host can perform this action</string>
+    <string name="error_session_expired">Session expired</string>
+    <string name="error_player_not_in_room">Player not in room</string>
+    <string name="error_connection_lost">Connection lost</string>
+    <string name="error_reconnecting">Reconnecting…</string>
+    <string name="error_reconnect_failed">Failed to reconnect</string>
+
+    <!-- Accessibility -->
+    <string name="content_description_microphone">Microphone button</string>
+    <string name="content_description_copy">Copy room code</string>
+    <string name="content_description_share">Share room</string>
+    <string name="content_description_settings">Room settings</string>
+    <string name="content_description_leave">Leave room</string>
+    <string name="content_description_player_avatar">Player avatar</string>
+    <string name="content_description_role_card">Role card</string>
+</resources>

@@ -21,7 +21,10 @@ import {
   PublicPlayerDTO,
   RoomPlayerDTO,
 } from '@mafia-after-dark/shared';
-import { SessionStorage } from '../storage/MMKVStorage';
+import { SessionStorage, MMKVStorage } from '../storage/MMKVStorage';
+
+export const DEFAULT_DEV_SERVER_URL = 'http://10.45.100.228:3000';
+const SERVER_URL_STORAGE_KEY = 'server_url';
 
 // Socket.IO v4 types: Socket<ListenEvents, EmitEvents>
 type TypedSocket = Socket<ServerToClientEvents, ClientToServerEvents>;
@@ -162,8 +165,9 @@ class SocketService {
   private playerId: string | null = null;
   private heartbeatInterval: ReturnType<typeof setInterval> | null = null;
 
-  constructor(serverUrl: string = 'https://mafia-after-dark-server.fly.dev') {
-    this.serverUrl = serverUrl;
+  constructor(serverUrl?: string) {
+    const savedUrl = MMKVStorage.getItem(SERVER_URL_STORAGE_KEY);
+    this.serverUrl = serverUrl || savedUrl || DEFAULT_DEV_SERVER_URL;
   }
 
   // Subscribe to events with proper cleanup function
@@ -532,6 +536,11 @@ class SocketService {
 
   setServerUrl(url: string): void {
     this.serverUrl = url;
+    MMKVStorage.setItem(SERVER_URL_STORAGE_KEY, url);
+  }
+
+  getServerUrl(): string {
+    return this.serverUrl;
   }
 }
 

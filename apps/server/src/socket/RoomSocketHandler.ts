@@ -6,6 +6,7 @@
 import { Server as SocketIOServer, Socket } from 'socket.io';
 import { roomManager } from '../managers/RoomManager';
 import { sessionManager } from '../managers/SessionManager';
+import { matchManager } from '../managers/MatchManager';
 import { logger } from '../services/logger';
 import {
   ServerRoom,
@@ -271,8 +272,81 @@ export function initializeRoomSocketHandlers(io: SocketIOServer): void {
     logger.debug('Broadcasted room:host-changed', { roomId, newHostId });
   });
 
+  function handleSessionReconnect(
+    socket: Socket<ClientToServerEvents, ServerToClientEvents, any, ExtendedSocketData>,
+    token: string
+  ): void {
+    const result = sessionManager.handleReconnection(token, socket.id);
+    if (!result.success || !result.room || !result.player) {
+      socket.emit('system:error', {
+        code: 'UNAUTHORIZED_RECONNECT',
+        message: result.error || 'Invalid or expired session token',
+      });
+      logger.warn('Rejected unauthorized reconnection attempt', { socketId: socket.id });
+      return;
+    }
+
+    const room = result.room;
+    const player = result.player as unknown as ConnectedPlayer;
+
+    socket.data.sessionToken = token;
+    socket.data.authenticated = true;
+    socket.data.roomId = room.id;
+    socket.data.player = player;
+
+    socket.join(room.id);
+
+    socket.emit('room:joined', {
+      room: toPublicRoomDTO(room),
+      player: toPublicPlayerDTO(player),
+    });
+
+    broadcastLobbyState(io, room);
+
+    // Restore active match state & private role ONLY to this reconnecting socket
+    const match = matchManager.getMatchByRoomId(room.id);
+    if (match) {
+      const matchPlayer = match.gameState.players.get(player.id);
+      socket.emit('game:phase-changed', {
+        phase: match.currentPhase,
+        round: match.gameState.round,
+        phaseEndsAt: match.gameState.phaseEndsAt,
+      });
+      if (matchPlayer) {
+        socket.emit('game:role-reveal', {
+          role: matchPlayer.role,
+          faction: matchPlayer.faction,
+        });
+      }
+    }
+
+    logger.info('Session recovered for reconnecting player', {
+      roomId: room.id,
+      playerId: player.id,
+      socketId: socket.id,
+    });
+  }
+
   io.on('connection', (socket: Socket<ClientToServerEvents, ServerToClientEvents, any, ExtendedSocketData>) => {
     logger.debug('Socket connected, setting up room handlers', { socketId: socket.id });
+
+    // Attempt automatic session recovery if auth.sessionToken is provided
+    const handshakeToken = socket.handshake.auth?.sessionToken;
+    if (typeof handshakeToken === 'string' && handshakeToken.length > 0) {
+      handleSessionReconnect(socket, handshakeToken);
+    }
+
+    // Explicit reconnection event
+    socket.on('system:reconnect', (data: { sessionToken: string }) => {
+      if (!data?.sessionToken || typeof data.sessionToken !== 'string') {
+        socket.emit('system:error', {
+          code: 'UNAUTHORIZED_RECONNECT',
+          message: 'Missing session token',
+        });
+        return;
+      }
+      handleSessionReconnect(socket, data.sessionToken);
+    });
 
     // ============================================
     // ROOM CREATION
@@ -321,6 +395,7 @@ export function initializeRoomSocketHandlers(io: SocketIOServer): void {
 
         // Send success response with room data (PublicRoomDTO + PublicPlayerDTO)
         logger.info('Emitting room:created', { roomId: room.id, socketId: socket.id });
+        socket.emit('system:reconnect', { sessionToken: session.sessionToken });
         socket.emit('room:created', {
           room: toPublicRoomDTO(room),
           player: toPublicPlayerDTO(hostPlayer),
@@ -377,6 +452,7 @@ export function initializeRoomSocketHandlers(io: SocketIOServer): void {
         socket.join(room.id);
 
         // Send success response to joining player (PublicRoomDTO + PublicPlayerDTO)
+        socket.emit('system:reconnect', { sessionToken: session.sessionToken });
         socket.emit('room:joined', {
           room: toPublicRoomDTO(room),
           player: toPublicPlayerDTO(player),

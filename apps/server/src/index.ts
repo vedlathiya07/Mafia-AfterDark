@@ -15,6 +15,7 @@ import { matchManager } from './managers/MatchManager';
 import { GamePhaseScheduler } from './services/GamePhaseScheduler';
 import { initializeRoomSocketHandlers } from './socket/RoomSocketHandler';
 import { initializeGameplaySocketHandlers } from './socket/GameplaySocketHandler';
+import { initializeVoiceSocketHandlers, emitVoicePermissionsForPhase } from './socket/VoiceSocketHandler';
 import {
   emitNightActionRequests,
   emitVotingStart,
@@ -130,6 +131,9 @@ async function onPhaseTransition(
     actionsRequired,
   });
 
+  // Update phase-specific voice permissions
+  emitVoicePermissionsForPhase(matchId, io);
+
   // Emit phase-specific events
   switch (nextPhase) {
     case 'night':
@@ -202,13 +206,14 @@ function initializeSocketIO(httpServer: ReturnType<typeof createServer>): Socket
   // Initialize gameplay socket handlers (night actions, voting, rematch)
   initializeGameplaySocketHandlers(socketServer);
 
+  // Initialize voice signaling, permissions, and chat socket handlers
+  initializeVoiceSocketHandlers(socketServer);
+
   socketServer.on('connection', (socket) => {
     logger.debug('Socket connected', { socketId: socket.id, transport: socket.conn.transport.name });
 
     socket.on('disconnect', (reason) => {
       logger.debug('Socket disconnected', { socketId: socket.id, reason });
-      // Session cleanup handled by sessionManager.destroySessionBySocketId
-      sessionManager.destroySessionBySocketId(socket.id);
     });
 
     socket.on('error', (error) => {

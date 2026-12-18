@@ -1,0 +1,110 @@
+{
+  "app": {
+    "name": "માફિયા: આફ્ટર ડાર્ક",
+    "tagline": "અંધારામાં કોઈ પર વિશ્વાસ ન કરો"
+  },
+  "common": {
+    "cancel": "રદ કરો",
+    "confirm": "પુષ્ટિ કરો",
+    "save": "સાચવો",
+    "close": "બંધ કરો",
+    "back": "પાછા",
+    "next": "આગળ",
+    "done": "પૂર્ણ",
+    "loading": "લોડ થઈ રહ્યું છે...",
+    "error": "ભૂલ",
+    "retry": "ફરી પ્રયાસ કરો"
+  },
+  "home": {
+    "createRoom": "રૂમ બનાવો",
+    "joinRoom": "રૂમમાં જોડાઓ",
+    "howToPlay": "કેવી રીતે રમવું",
+    "roleLibrary": "ભૂમિકા પુસ્તકાલય",
+    "profile": "પ્રોફાઇલ",
+    "settings": "સેટિંગ્સ",
+    "quickJoin": "ઝડપી જોડાઓ"
+  },
+  "lobby": {
+    "roomCode": "રૂમ કોડ",
+    "players": "ખેલાડીઓ",
+    "ready": "તૈયાર",
+    "notReady": "તૈયાર નથી",
+    "startGame": "રમત શરૂ કરો",
+    "leaveRoom": "રૂમ છોડો",
+    "copyCode": "કોડ કૉપિ કરો",
+    "shareRoom": "રૂમ શેર કરો",
+    "scanQr": "QR સ્કેન કરો",
+    "showQr": "QR બતાવો",
+    "host": "હોસ્ટ",
+    "waitingForPlayers": "ખેલાડીઓની રાહ જોવાઈ રહી છે...",
+    "settings": "રૂમ સેટિંગ્સ",
+    "gameMode": "ગેમ મોડ",
+    "spectators": "દર્શકો"
+  },
+  "phases": {
+    "lobby": "લોબી",
+    "role-assignment": "ભૂમિકા સોંપણી",
+    "role-reveal": "ભૂમિકા જાહેરાત",
+    "night": "રાત",
+    "dawn": "પરોઢ",
+    "morning": "સવાર",
+    "discussion": "ચર્ચા",
+    "voting": "મતદાન",
+    "revoting": "પુનઃ મતદાન",
+    "elimination": "બહાર",
+    "win-evaluation": "જીત મૂલ્યાંકન",
+    "results": "પરિણામો",
+    "rematch": "રીમેચ"
+  },
+  "roles": {
+    "citizen": "નાગરિક",
+    "police": "પોલીસ",
+    "doctor": "ડૉક્ટર",
+    "mayor": "મેયર",
+    "vigilante": "સતર્ક",
+    "spy": "જાસૂસ",
+    "mafia": "માફિયા",
+    "jester": "વિદૂષક",
+    "assassin": "હત્યારો",
+    "survivor": "જીવિત",
+    "executioner": "જલ્લાદ"
+  },
+  "factions": {
+    "town": "શહેર",
+    "mafia": "માફિયા",
+    "neutral": "તટસ્થ"
+  },
+  "gameplay": {
+    "mute": "મ્યૂટ",
+    "unmute": "અનમ્યૂટ",
+    "nightAction": "રાત્રિ ક્રિયા",
+    "selectTarget": "લક્ષ્ય પસંદ કરો",
+    "confirmAction": "ક્રિયાની પુષ્ટિ કરો",
+    "vote": "મત આપો",
+    "abstain": "તટસ્થ રહો",
+    "confirmVote": "મતની પુષ્ટિ કરો",
+    "eliminated": "બહાર",
+    "alive": "જીવિત",
+    "chat": "ચેટ",
+    "sendMessage": "સંદેશ મોકલો..."
+  },
+  "results": {
+    "townWins": "શહેર જીત્યું!",
+    "mafiaWins": "માફિયા જીત્યા!",
+    "neutralWins": "તટસ્થ જીત!",
+    "draw": "ડ્રો",
+    "rematch": "રીમેચ",
+    "backToHome": "હોમ પર પાછા જાઓ"
+  },
+  "settings": {
+    "audio": "ઓડિયો",
+    "musicVolume": "સંગીત વોલ્યુમ",
+    "sfxVolume": "SFX વોલ્યુમ",
+    "moderatorVolume": "મોડરેટર વોલ્યુમ",
+    "voiceVolume": "વોઈસ વોલ્યુમ",
+    "language": "ભાષા",
+    "haptics": "હેપ્ટિક ફીડબેક",
+    "reducedMotion": "ઓછી ગતિ",
+    "serverUrl": "સર્વર URL"
+  }
+}

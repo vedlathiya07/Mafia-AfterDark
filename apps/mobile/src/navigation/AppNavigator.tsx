@@ -1,0 +1,170 @@
+/**
+ * Mafia: After Dark - App Navigator
+ * Main navigation container with stack and tab navigators
+ */
+
+import React, { useEffect } from 'react';
+import { NavigationContainer, DarkTheme as NavigationDarkTheme } from '@react-navigation/native';
+import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+import { useGameStore } from '../store/gameStore';
+import { useProfileStore } from '../store/profileStore';
+import { Theme } from '../theme';
+import { Icon, Box, Text } from '../components/primitives';
+import { RootStackParamList, GameTabParamList } from './types';
+
+// Screen imports
+import { SplashScreen } from '../screens/SplashScreen';
+import { OnboardingScreen } from '../screens/OnboardingScreen';
+import { HomeScreen } from '../screens/HomeScreen';
+import { CreateRoomScreen } from '../screens/CreateRoomScreen';
+import { JoinRoomScreen } from '../screens/JoinRoomScreen';
+import { LobbyScreen } from '../screens/LobbyScreen';
+import { GameModeSelectionScreen } from '../screens/GameModeSelectionScreen';
+import { RoleConfigurationScreen } from '../screens/RoleConfigurationScreen';
+import { RoleRevealScreen } from '../screens/RoleRevealScreen';
+import { GameplayScreen } from '../screens/GameplayScreen';
+import { ResultsScreen } from '../screens/ResultsScreen';
+import { ProfileScreen } from '../screens/ProfileScreen';
+import { SettingsScreen } from '../screens/SettingsScreen';
+import { RoleLibraryScreen } from '../screens/RoleLibraryScreen';
+import { AchievementsScreen } from '../screens/AchievementsScreen';
+import { MatchHistoryScreen } from '../screens/MatchHistoryScreen';
+import { HowToPlayScreen } from '../screens/HowToPlayScreen';
+
+const Stack = createNativeStackNavigator<RootStackParamList>();
+const Tab = createBottomTabNavigator<GameTabParamList>();
+
+const darkTheme = {
+  ...NavigationDarkTheme,
+  colors: {
+    ...NavigationDarkTheme.colors,
+    primary: Theme.semanticColors.brandPrimary,
+    background: Theme.semanticColors.background,
+    card: Theme.semanticColors.surface,
+    text: Theme.semanticColors.textPrimary,
+    border: Theme.semanticColors.borderDefault,
+    notification: Theme.semanticColors.status.warning,
+  },
+};
+
+function GameTabNavigator(): React.ReactElement {
+  const { currentPhase } = useGameStore();
+  const inGame = currentPhase !== 'lobby';
+
+  return (
+    <Tab.Navigator
+      screenOptions={{
+        tabBarActiveTintColor: Theme.semanticColors.brandPrimary,
+        tabBarInactiveTintColor: Theme.semanticColors.textTertiary,
+        tabBarStyle: {
+          backgroundColor: Theme.semanticColors.surface,
+          borderTopWidth: Theme.borderWidth.hairline,
+          borderTopColor: Theme.semanticColors.borderDefault,
+          height: Theme.heights.tabBar,
+          paddingBottom: 8,
+        },
+        tabBarLabelStyle: {
+          fontSize: Theme.fontSizes.labelXS,
+          fontFamily: Theme.typography.label.fontFamily,
+          fontWeight: Theme.typography.label.fontWeight,
+          letterSpacing: Theme.typography.label.letterSpacing,
+        },
+        headerShown: false,
+      }}
+    >
+      <Tab.Screen
+        name="HomeTab"
+        component={HomeScreen}
+        options={{
+          tabBarLabel: 'Home',
+          tabBarIcon: ({ focused, color }) => (
+            <Icon name={focused ? 'home' : 'home'} size="md" color={color as any} />
+          ),
+        }}
+      />
+      <Tab.Screen
+        name="RoleLibraryTab"
+        component={RoleLibraryScreen}
+        options={{
+          tabBarLabel: 'Roles',
+          tabBarIcon: ({ focused, color }) => (
+            <Icon name={focused ? 'book-open' : 'book-open'} size="md" color={color as any} />
+          ),
+        }}
+      />
+      <Tab.Screen
+        name="ProfileTab"
+        component={ProfileScreen}
+        options={{
+          tabBarLabel: 'Profile',
+          tabBarIcon: ({ focused, color }) => (
+            <Icon name={focused ? 'account' : 'account'} size="md" color={color as any} />
+          ),
+        }}
+      />
+      <Tab.Screen
+        name="SettingsTab"
+        component={SettingsScreen}
+        options={{
+          tabBarLabel: 'Settings',
+          tabBarIcon: ({ focused, color }) => (
+            <Icon name={focused ? 'cog' : 'cog'} size="md" color={color as any} />
+          ),
+        }}
+      />
+    </Tab.Navigator>
+  );
+}
+
+const linking = {
+  prefixes: ['mafiaafterdark://', 'https://mafia-after-dark.app'],
+  config: {
+    screens: {
+      JoinRoom: 'join/:roomCode',
+      Home: 'home',
+      Lobby: 'lobby/:roomCode',
+    },
+  },
+};
+
+export function AppNavigator(): React.ReactElement {
+  const { initialized } = useProfileStore();
+  const { currentRoom } = useGameStore();
+
+  return (
+    <NavigationContainer theme={darkTheme} linking={linking}>
+      <Stack.Navigator
+        screenOptions={{
+          headerShown: false,
+          animation: 'fade',
+        }}
+      >
+        {!initialized ? (
+          <>
+            <Stack.Screen name="Splash" component={SplashScreen} />
+            <Stack.Screen name="Onboarding" component={OnboardingScreen} />
+          </>
+        ) : (
+          <>
+            <Stack.Screen name="Home" component={GameTabNavigator} />
+            <Stack.Screen name="CreateRoom" component={CreateRoomScreen} />
+            <Stack.Screen name="JoinRoom" component={JoinRoomScreen} />
+            <Stack.Screen name="Lobby" component={LobbyScreen} />
+            <Stack.Screen name="GameModeSelection" component={GameModeSelectionScreen} />
+            <Stack.Screen name="RoleConfiguration" component={RoleConfigurationScreen} />
+            <Stack.Screen name="RoleReveal" component={RoleRevealScreen} />
+            <Stack.Screen name="Gameplay" component={GameplayScreen} />
+            <Stack.Screen name="Results" component={ResultsScreen} />
+            <Stack.Screen name="Profile" component={ProfileScreen} />
+            <Stack.Screen name="Settings" component={SettingsScreen} />
+            <Stack.Screen name="RoleLibrary" component={RoleLibraryScreen} />
+            <Stack.Screen name="Achievements" component={AchievementsScreen} />
+            <Stack.Screen name="MatchHistory" component={MatchHistoryScreen} />
+            <Stack.Screen name="HowToPlay" component={HowToPlayScreen} />
+          </>
+        )}
+      </Stack.Navigator>
+    </NavigationContainer>
+  );
+}

@@ -1,1 +1,14 @@
-node_modules
+node_modules/
+dist/
+build/
+.gradle/
+apps/mobile/android/.gradle/
+apps/mobile/android/build/
+apps/mobile/android/app/build/
+apps/mobile/android/local.properties
+*.apk
+*.aab
+*.keystore
+!apps/mobile/android/app/debug.keystore
+!apps/mobile/android/gradle/wrapper/gradle-wrapper.jar
+typecheck-*.txt

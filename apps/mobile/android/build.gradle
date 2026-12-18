@@ -1,0 +1,43 @@
+// Top-level build file where you can add configuration options common to all sub-projects/modules.
+
+plugins {
+    id 'com.android.application' version '8.4.2' apply false
+    id 'org.jetbrains.kotlin.android' version '1.9.22' apply false
+    id 'com.facebook.react.rootproject' apply false
+}
+
+ext {
+    buildToolsVersion = findProperty('buildToolsVersion') ?: '34.0.0'
+    minSdkVersion = Integer.parseInt(findProperty('minSdkVersion') ?: '24')
+    targetSdkVersion = Integer.parseInt(findProperty('targetSdkVersion') ?: '34')
+    compileSdkVersion = Integer.parseInt(findProperty('compileSdkVersion') ?: '34')
+    ndkVersion = findProperty('ndkVersion') ?: '26.1.10909125'
+
+    kotlinVersion = findProperty('kotlinVersion') ?: '1.9.22'
+    androidGradlePluginVersion = findProperty('androidGradlePluginVersion') ?: '8.4.2'
+    hermesEnabled = findProperty('hermesEnabled') ?: 'true'
+
+    reactNativeArchitectures = findProperty('reactNativeArchitectures') ?: 'arm64-v8a'
+    newArchEnabled = findProperty('newArchEnabled') ?: 'false'
+}
+
+// NOTE: Do not place your application dependencies here; they belong
+// in the individual module build.gradle files
+// React Native Gradle Plugin is now included via includeBuild in settings.gradle
+
+allprojects {
+    repositories {
+        maven {
+            // All of React Native (JS, Obj-C, Java, Android) is installed from npm
+            url("$rootDir/../../../node_modules/react-native/android")
+        }
+        maven {
+            // Android JSC is installed from npm
+            url("$rootDir/../../../node_modules/jsc-android/dist")
+        }
+        google()
+        mavenCentral()
+        maven { url 'https://www.jitpack.io' }
+        maven { url 'https://maven.google.com' }
+    }
+}
