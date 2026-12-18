@@ -193,7 +193,7 @@ function validateRoomSettings(settings: Partial<RoomSettings>): { valid: boolean
  * Derives player identity and authorization from server-side session
  * Never trusts client-supplied player IDs or host permissions
  */
-function getAuthenticatedSession(socket: Socket<ClientToServerEvents, ServerToClientEvents, any, ExtendedSocketData>): PlayerSession | null {
+export function getAuthenticatedSession(socket: Socket<ClientToServerEvents, ServerToClientEvents, any, ExtendedSocketData>): PlayerSession | null {
   const sessionToken = socket.data.sessionToken;
   if (!sessionToken) return null;
 
@@ -209,7 +209,7 @@ function getAuthenticatedSession(socket: Socket<ClientToServerEvents, ServerToCl
 /**
  * Get player's room and verify membership
  */
-function getPlayerRoom(session: PlayerSession): { room: ServerRoom; player: ConnectedPlayer } | null {
+export function getPlayerRoom(session: PlayerSession): { room: ServerRoom; player: ConnectedPlayer } | null {
   const room = roomManager.getRoom(session.roomId);
   if (!room) return null;
 

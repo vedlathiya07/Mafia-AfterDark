@@ -3,7 +3,7 @@
  * Deterministic server-authoritative action resolution
  */
 
-import { GameState, GamePlayer, NightAction, NightActionType, NightActionResult, Faction, RoleId } from '@mafia-after-dark/shared';
+import { GameState, GamePlayer, NightAction, NightActionType, NightActionResult, Faction, RoleId, PersonalVictory, WinCondition } from '@mafia-after-dark/shared';
 import { roleRegistry, ROLES } from './roles.js';
 
 // ============================================
@@ -475,7 +475,7 @@ export function resolveVotes(state: GameState): VoteResult {
 export interface WinEvaluationResult {
   gameOver: boolean;
   winningFaction?: Faction;
-  personalVictories: Array<{ playerId: string; condition: string }>;
+  personalVictories: PersonalVictory[];
   draw: boolean;
   reason: string;
 }
@@ -489,12 +489,12 @@ export function evaluateWinConditions(state: GameState): WinEvaluationResult {
 
   // Collect personal victories from state (already achieved and preserved)
   // and check for new ones at game end
-  const personalVictories: Array<{ playerId: string; condition: string }> = [];
+  const personalVictories: PersonalVictory[] = [];
 
   // Add already-achieved personal victories from state
   for (const pv of state.personalVictories) {
     if (pv.achieved) {
-      personalVictories.push({ playerId: pv.playerId, condition: pv.condition });
+      personalVictories.push({ playerId: pv.playerId, roleId: pv.roleId, condition: pv.condition, achieved: true });
     }
   }
 
@@ -507,7 +507,7 @@ export function evaluateWinConditions(state: GameState): WinEvaluationResult {
           // Avoid duplicates
           const alreadyExists = personalVictories.some(p => p.playerId === pv.playerId && p.condition === pv.condition);
           if (!alreadyExists) {
-            personalVictories.push(pv);
+            personalVictories.push({ ...pv, roleId: player.role, achieved: true });
           }
         }
       }
@@ -524,7 +524,7 @@ export function evaluateWinConditions(state: GameState): WinEvaluationResult {
         if (pv) {
           const alreadyExists = personalVictories.some(p => p.playerId === pv.playerId && p.condition === pv.condition);
           if (!alreadyExists) {
-            personalVictories.push(pv);
+            personalVictories.push({ ...pv, roleId: player.role, achieved: true });
           }
         }
       }
@@ -545,7 +545,7 @@ export function evaluateWinConditions(state: GameState): WinEvaluationResult {
     if (opposingFactionsAlive.length === 0 && incompatibleNeutrals.length <= 1) {
       // Check personal victories for compatible neutrals (Jester, Survivor, Executioner)
       checkAndAddPersonalVictories(alivePlayers.filter(p => p.faction === 'neutral' && p.role !== 'assassin'));
-      personalVictories.push({ playerId: aliveAssassin.id, condition: 'assassin' });
+      personalVictories.push({ playerId: aliveAssassin.id, roleId: 'assassin', condition: 'assassin', achieved: true });
       return {
         gameOver: true,
         winningFaction: 'neutral',
@@ -661,7 +661,7 @@ export function evaluateWinConditions(state: GameState): WinEvaluationResult {
   };
 }
 
-function checkPersonalVictory(player: GamePlayer, state: GameState): { playerId: string; condition: string } | null {
+function checkPersonalVictory(player: GamePlayer, state: GameState): { playerId: string; condition: WinCondition; roleId: RoleId } | null {
   switch (player.role) {
     case 'jester':
       // Jester wins if they were voted out (not night killed)
@@ -674,14 +674,14 @@ function checkPersonalVictory(player: GamePlayer, state: GameState): { playerId:
         e => e.targetId === player.id && e.type === 'player-died' && e.phase === 'night'
       );
       if (jesterEvent && !nightKillEvent) {
-        return { playerId: player.id, condition: 'jester' };
+        return { playerId: player.id, condition: 'jester', roleId: 'jester' };
       }
       break;
 
     case 'survivor':
       // Survivor wins if alive at game end (only checked when gameOver is true)
       if (player.alive) {
-        return { playerId: player.id, condition: 'survivor' };
+        return { playerId: player.id, condition: 'survivor', roleId: 'survivor' };
       }
       break;
 
@@ -698,7 +698,7 @@ function checkPersonalVictory(player: GamePlayer, state: GameState): { playerId:
           e => e.targetId === targetId && e.type === 'player-died' && e.phase === 'night'
         );
         if (targetVotedOut && !targetNightKilled) {
-          return { playerId: player.id, condition: 'executioner' };
+          return { playerId: player.id, condition: 'executioner', roleId: 'executioner' };
         }
       }
       break;

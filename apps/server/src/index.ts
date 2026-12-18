@@ -14,7 +14,17 @@ import { sessionManager } from './managers/SessionManager';
 import { matchManager } from './managers/MatchManager';
 import { GamePhaseScheduler } from './services/GamePhaseScheduler';
 import { initializeRoomSocketHandlers } from './socket/RoomSocketHandler';
+import { initializeGameplaySocketHandlers } from './socket/GameplaySocketHandler';
+import {
+  emitNightActionRequests,
+  emitVotingStart,
+  emitMorningAnnouncement,
+  emitElimination,
+  emitMatchWin,
+  emitMatchDraw,
+} from './socket/GameplaySocketHandler';
 import { HealthCheckResponse } from './types';
+import { PersonalVictory, Faction } from '@mafia-after-dark/shared';
 
 // ============================================
 // SERVER STATE
@@ -120,6 +130,29 @@ async function onPhaseTransition(
     actionsRequired,
   });
 
+  // Emit phase-specific events
+  switch (nextPhase) {
+    case 'night':
+      // Request night actions from players who have them
+      emitNightActionRequests(matchId, io);
+      break;
+    case 'voting':
+      // Start voting for all alive players
+      emitVotingStart(matchId, io, false);
+      break;
+    case 'revoting':
+      // Start revoting with tied candidates only
+      emitVotingStart(matchId, io, true);
+      break;
+    case 'morning':
+      // Announce morning results
+      emitMorningAnnouncement(matchId, io);
+      break;
+    case 'elimination':
+      // Elimination is handled by vote resolution
+      break;
+  }
+
   logger.info('Phase transition broadcast', { matchId, nextPhase, roomId: room.id, actionsRequired: actionsRequired.length });
 }
 
@@ -127,7 +160,7 @@ async function onMatchEnd(
   matchId: string,
   reason: string,
   winningFaction?: string,
-  personalVictories?: Array<{ playerId: string; condition: string }>,
+  personalVictories?: PersonalVictory[],
   draw = false
 ): Promise<void> {
   if (!io) return;
@@ -138,25 +171,11 @@ async function onMatchEnd(
   const room = roomManager.getRoom(match.roomId);
   if (!room) return;
 
-  // Emit game end to all players in the room
-  io.to(room.id).emit('game:ended', {
-    matchId,
-    reason,
-    winningFaction,
-    personalVictories,
-    draw,
-    finalState: {
-      phase: 'results',
-      round: match.round,
-      players: Array.from(match.gameState.players.values()).map(p => ({
-        id: p.id,
-        nickname: p.nickname,
-        role: p.role,
-        faction: p.faction,
-        alive: p.alive,
-      })),
-    },
-  });
+  if (draw) {
+    emitMatchDraw(matchId, io, reason);
+  } else if (winningFaction) {
+    emitMatchWin(matchId, io, winningFaction as Faction, personalVictories || []);
+  }
 
   logger.info('Match end broadcast', { matchId, reason, winningFaction, draw, roomId: room.id });
 }
@@ -179,6 +198,9 @@ function initializeSocketIO(httpServer: ReturnType<typeof createServer>): Socket
 
   // Initialize room socket handlers (creation, joining, leaving, lobby management)
   initializeRoomSocketHandlers(socketServer);
+
+  // Initialize gameplay socket handlers (night actions, voting, rematch)
+  initializeGameplaySocketHandlers(socketServer);
 
   socketServer.on('connection', (socket) => {
     logger.debug('Socket connected', { socketId: socket.id, transport: socket.conn.transport.name });

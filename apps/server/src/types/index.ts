@@ -26,6 +26,9 @@ import {
   SocketData,
 } from '@mafia-after-dark/shared';
 
+// Re-export MatchState for use in socket handlers
+export type { MatchState } from '../managers/MatchManager';
+
 // ============================================
 // SERVER-SPECIFIC TYPES
 // ============================================

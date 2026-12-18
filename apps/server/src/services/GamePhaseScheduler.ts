@@ -3,7 +3,7 @@
  * Server-authoritative phase timing with automatic transitions
  */
 
-import { GamePhase, GameState, RoomSettings } from '@mafia-after-dark/shared';
+import { GamePhase, GameState, RoomSettings, PersonalVictory } from '@mafia-after-dark/shared';
 import { MatchManager, MatchState } from '../managers/MatchManager';
 import { roomManager } from '../managers/RoomManager';
 import { getNextPhase, getPhaseDuration, resolveNightActions, resolveVotes, evaluateWinConditions } from '@mafia-after-dark/game-engine';
@@ -57,7 +57,7 @@ export type MatchEndCallback = (
   matchId: string,
   reason: string,
   winningFaction?: string,
-  personalVictories?: Array<{ playerId: string; condition: string }>,
+  personalVictories?: PersonalVictory[],
   draw?: boolean
 ) => void | Promise<void>;
 
@@ -247,12 +247,7 @@ export class GamePhaseScheduler {
     // Persist personal victories to authoritative game state after EVERY evaluation
     // This ensures during-game victories (Jester, Executioner) are preserved across rounds
     if (winResult.personalVictories.length > 0) {
-      match.gameState.personalVictories = winResult.personalVictories.map(pv => ({
-        playerId: pv.playerId,
-        roleId: match.gameState.players.get(pv.playerId)?.role || 'citizen',
-        condition: pv.condition as any,
-        achieved: true,
-      }));
+      match.gameState.personalVictories = winResult.personalVictories;
     }
 
     if (winResult.gameOver && nextPhase !== 'results') {
@@ -392,7 +387,7 @@ export class GamePhaseScheduler {
   private async endMatch(
     matchId: string,
     winningFaction?: string,
-    personalVictories?: Array<{ playerId: string; condition: string }>,
+    personalVictories?: PersonalVictory[],
     draw = false,
     reason = 'Game ended'
   ): Promise<void> {
@@ -403,12 +398,7 @@ export class GamePhaseScheduler {
       match.gameState.phase = 'results';
       match.gameState.winningFaction = winningFaction as any;
       if (personalVictories) {
-        match.gameState.personalVictories = personalVictories.map(pv => ({
-          playerId: pv.playerId,
-          roleId: match.gameState.players.get(pv.playerId)?.role || 'citizen',
-          condition: pv.condition as any,
-          achieved: true,
-        }));
+        match.gameState.personalVictories = personalVictories;
       }
       match.gameState.events.push({
         id: `game-end-${matchId}`,
