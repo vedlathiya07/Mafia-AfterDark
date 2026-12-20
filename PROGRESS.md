@@ -876,6 +876,22 @@ npm test --workspace=apps/server -- --runInBand   # ✅ 31 tests pass
    - `90` automated tests passing (`47` game-engine, `33` server, `10` mobile), `tsc` & ESLint `0` errors.
    - Built `apps/mobile/android/app/build/outputs/apk/qa/app-qa.apk` (`23.64 MB`, `24,785,496` bytes, includes `index.android.bundle`, `4` fonts, `21` `.wav` audio files, `47` `arm64-v8a` native libs).
 
+### Complete Multiplayer & In-Game UI/UX Reconstruction (`v1.0.3-qa`)
+1. **9/1 Role Allocation & Distribution Architecture Fix**:
+   - Fixed `RoomManager.ts` overwriting `settings.playerCount` with `room.players.size` on create/join/leave; separated expected match player count from connected player count.
+   - Fixed `roleRegistry.getDefaultCount` in `packages/game-engine/src/roles.ts` returning `1` for 9 special roles when `playerCount === 1`, added Executioner Town-target validation, fixed `calculateHybridDistribution` validating partial locked selections against full `playerCount`, and fixed `chaos` / `mystery` / `advanced` automatic distribution ratios in `distribution.ts`.
+   - Added `distributionMethod?: 'automatic' | 'manual' | 'hybrid'` to `RoomSettings` and wired all three methods in `MatchManager.ts`.
+2. **Lobby, Mode Selection & Role Configuration Reconstruction**:
+   - Added `gathering-table` noir meeting-room SVG artwork in `AtmosphericScenes.tsx`.
+   - Rebuilt `LobbyScreen.tsx` with compact header, `gathering-table` + Skia motes scene, dedicated Room Code / Copy / QR / Share invitation panel, adaptive avatar seat grid (`<= 8` players) vs virtualized `FlatList` (`> 8` players), integrated match setup summary, and fixed safe-area mic + start/ready footer with clear eligibility messaging.
+   - Rebuilt `RoleConfigurationScreen.tsx` as a character-selection experience using `RolePortrait`, modal role dossier inspection, distribution dropdown, faction filter, and balanced/clear actions.
+   - Rebuilt `GameModeSelectionScreen.tsx` with `MODE_CONFIG_REGISTRY` and mode-change timer/capacity synchronization.
+3. **In-Game Shell Reconstruction**:
+   - Upgraded `GameplayScreen.tsx` with phase-reactive `NoirScene` + `AtmosphericVfx`, spectator banner when eliminated, and a non-overlapping flex footer containing `MicrophoneControl` and a `My Role` private dossier button.
+4. **Verification & QA APK `v1.0.3-qa` (`versionCode=4`)**:
+   - Added `packages/game-engine/src/__tests__/roleDistribution.test.ts`; `94` automated tests passing (`51` game-engine, `33` server, `10` mobile), `tsc` & ESLint `0` errors.
+   - Built self-contained `apps/mobile/android/app/build/outputs/apk/qa/app-qa.apk`.
+
 ---
 
 ## Current Session Focus: Complete Multiplayer Gameplay Implementation ✅ COMPLETE
@@ -1056,3 +1072,19 @@ npm test --workspace=apps/server -- --runInBand   # ✅ 31 tests pass
 5. **Verification & QA APK `v1.0.2-qa` (`versionCode=3`)**:
    - `90` automated tests passing (`47` game-engine, `33` server, `10` mobile), `tsc` & ESLint `0` errors.
    - Built `apps/mobile/android/app/build/outputs/apk/qa/app-qa.apk` (`23.64 MB`, `24,785,496` bytes, includes `index.android.bundle`, `4` fonts, `21` `.wav` audio files, `47` `arm64-v8a` native libs).
+
+### Complete Multiplayer & In-Game UI/UX Reconstruction (`v1.0.3-qa`)
+1. **9/1 Role Allocation & Distribution Architecture Fix**:
+   - Fixed `RoomManager.ts` overwriting `settings.playerCount` with `room.players.size` on create/join/leave; separated expected match player count from connected player count.
+   - Fixed `roleRegistry.getDefaultCount` in `packages/game-engine/src/roles.ts` returning `1` for 9 special roles when `playerCount === 1`, added Executioner Town-target validation, fixed `calculateHybridDistribution` validating partial locked selections against full `playerCount`, and fixed `chaos` / `mystery` / `advanced` automatic distribution ratios in `distribution.ts`.
+   - Added `distributionMethod?: 'automatic' | 'manual' | 'hybrid'` to `RoomSettings` and wired all three methods in `MatchManager.ts`.
+2. **Lobby, Mode Selection & Role Configuration Reconstruction**:
+   - Added `gathering-table` noir meeting-room SVG artwork in `AtmosphericScenes.tsx`.
+   - Rebuilt `LobbyScreen.tsx` with compact header, `gathering-table` + Skia motes scene, dedicated Room Code / Copy / QR / Share invitation panel, adaptive avatar seat grid (`<= 8` players) vs virtualized `FlatList` (`> 8` players), integrated match setup summary, and fixed safe-area mic + start/ready footer with clear eligibility messaging.
+   - Rebuilt `RoleConfigurationScreen.tsx` as a character-selection experience using `RolePortrait`, modal role dossier inspection, distribution dropdown, faction filter, and balanced/clear actions.
+   - Rebuilt `GameModeSelectionScreen.tsx` with `MODE_CONFIG_REGISTRY` and mode-change timer/capacity synchronization.
+3. **In-Game Shell Reconstruction**:
+   - Upgraded `GameplayScreen.tsx` with phase-reactive `NoirScene` + `AtmosphericVfx`, spectator banner when eliminated, and a non-overlapping flex footer containing `MicrophoneControl` and a `My Role` private dossier button.
+4. **Verification & QA APK `v1.0.3-qa` (`versionCode=4`)**:
+   - Added `packages/game-engine/src/__tests__/roleDistribution.test.ts`; `94` automated tests passing (`51` game-engine, `33` server, `10` mobile), `tsc` & ESLint `0` errors.
+   - Built self-contained `apps/mobile/android/app/build/outputs/apk/qa/app-qa.apk`.

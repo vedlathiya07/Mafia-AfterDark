@@ -82,12 +82,12 @@ export function calculateAutomaticDistribution(
 function getBaseRoleConfig(gameMode: GameMode, playerCount: number): Partial<Record<RoleId, number>> {
   const configs: Record<GameMode, Partial<Record<RoleId, (players: number) => number>>> = {
     classic: {
-      police: () => playerCount >= 7 ? 1 : 0,
-      doctor: () => playerCount >= 7 ? 1 : 0,
+      police: () => playerCount >= 5 ? 1 : 0,
+      doctor: () => playerCount >= 5 ? 1 : 0,
       mayor: () => playerCount >= 9 ? 1 : 0,
       vigilante: () => playerCount >= 10 ? 1 : 0,
       spy: () => playerCount >= 11 ? 1 : 0,
-      mafia: (p) => Math.floor(p / 3.5),
+      mafia: (p) => Math.max(1, Math.floor(p / 3.5)),
       jester: () => playerCount >= 8 ? 1 : 0,
       assassin: () => playerCount >= 10 ? 1 : 0,
       survivor: () => playerCount >= 9 ? 1 : 0,
@@ -103,11 +103,11 @@ function getBaseRoleConfig(gameMode: GameMode, playerCount: number): Partial<Rec
       police: () => 1,
       doctor: () => 1,
       mayor: () => playerCount >= 8 ? 1 : 0,
-      mafia: (p) => Math.floor(p / 3),
+      mafia: (p) => Math.max(1, Math.floor(p / 3.5)),
       jester: () => playerCount >= 7 ? 1 : 0,
-      assassin: () => playerCount >= 9 ? 1 : 0,
+      assassin: () => playerCount >= 10 ? 1 : 0,
       survivor: () => playerCount >= 8 ? 1 : 0,
-      executioner: () => playerCount >= 8 ? 1 : 0,
+      executioner: () => playerCount >= 9 ? 1 : 0,
     },
     advanced: {
       police: () => playerCount >= 8 ? 1 : 0,
@@ -115,7 +115,7 @@ function getBaseRoleConfig(gameMode: GameMode, playerCount: number): Partial<Rec
       mayor: () => playerCount >= 10 ? 1 : 0,
       vigilante: () => playerCount >= 11 ? 1 : 0,
       spy: () => playerCount >= 12 ? 1 : 0,
-      mafia: (p) => Math.floor(p / 3),
+      mafia: (p) => Math.max(1, Math.floor(p / 3.5)),
       jester: () => playerCount >= 9 ? 1 : 0,
       assassin: () => playerCount >= 11 ? 1 : 0,
       survivor: () => playerCount >= 10 ? 1 : 0,
@@ -127,11 +127,11 @@ function getBaseRoleConfig(gameMode: GameMode, playerCount: number): Partial<Rec
       mayor: () => 1,
       vigilante: () => 1,
       spy: () => 1,
-      mafia: (p) => Math.floor(p / 2.5),
+      mafia: (p) => Math.max(2, Math.floor(p / 3.5)),
       jester: () => 1,
       assassin: () => 1,
       survivor: () => 1,
-      executioner: () => 1,
+      executioner: () => playerCount >= 11 ? 1 : 0,
     },
     custom: {},
   };
@@ -214,27 +214,40 @@ export function calculateHybridDistribution(
     }
   }
 
-  // Validate locked selections
-  const lockedValidation = roleRegistry.validateConfiguration(roleCounts, playerCount);
-  if (!lockedValidation.valid) {
-    errors.push(...lockedValidation.errors);
+  // Validate individual locked selections before filling remaining slots
+  for (const [roleId, count] of Object.entries(roleCounts)) {
+    const role = roleRegistry.getRole(roleId as RoleId);
+    if (!role) {
+      errors.push(`Unknown role: ${roleId}`);
+      continue;
+    }
+    if ((count || 0) < 0) {
+      errors.push(`${role.name}: count cannot be negative`);
+    }
+    if ((count || 0) > (role.maxCount ?? 99)) {
+      errors.push(`${role.name}: maximum count is ${role.maxCount}`);
+    }
   }
 
   if (lockedTotal > playerCount) {
     errors.push('Locked roles exceed player count');
   }
 
-  // Fill remaining with automatic distribution
-  const remainingPlayers = playerCount - lockedTotal;
+  // Fill remaining slots cleanly without exceeding playerCount
+  let remainingPlayers = playerCount - lockedTotal;
   if (remainingPlayers > 0 && errors.length === 0) {
-    // Create temporary settings with remaining players
-    const autoResult = calculateAutomaticDistribution(remainingPlayers, gameMode, settings);
-
-    // Merge automatic roles (only non-locked ones)
-    for (const [roleId, count] of Object.entries(autoResult.roleCounts)) {
-      if (!roleCounts[roleId as RoleId] || !lockedSelections.find(s => s.roleId === roleId && s.locked)) {
-        roleCounts[roleId as RoleId] = (roleCounts[roleId as RoleId] || 0) + count;
-      }
+    const lockedSet = new Set(
+      lockedSelections.filter((s) => s.locked).map((s) => s.roleId)
+    );
+    const currentFactions = roleRegistry.calculateFactionCounts(roleCounts);
+    if (currentFactions.mafia === 0 && !lockedSet.has('mafia') && remainingPlayers >= 1) {
+      const mafiaCount = Math.min(remainingPlayers, Math.max(1, Math.floor(playerCount / 3.5)));
+      roleCounts.mafia = mafiaCount;
+      remainingPlayers -= mafiaCount;
+    }
+    if (remainingPlayers > 0) {
+      roleCounts.citizen = (roleCounts.citizen || 0) + remainingPlayers;
+      remainingPlayers = 0;
     }
   }
 

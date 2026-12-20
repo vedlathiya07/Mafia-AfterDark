@@ -71,6 +71,7 @@ export interface RoomSettings {
   roleReveal: 'all' | 'faction' | 'none';
   spectatorLevel: SpectatorLevel;
   voicePermissions: VoicePermissions;
+  distributionMethod?: 'automatic' | 'manual' | 'hybrid';
   customRoles: Partial<Record<RoleId, number>>;
   randomEvents: boolean;
   secretMissions: boolean;

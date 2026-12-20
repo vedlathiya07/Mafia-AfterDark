@@ -204,8 +204,12 @@ export class MatchManager extends EventEmitter<MatchManagerEvents> {
   ): { valid: boolean; errors: string[] } {
     const errors: string[] = [];
 
-    // For custom game mode, validate customRoles
-    if (settings.gameMode === 'custom') {
+    const method =
+      settings.distributionMethod ||
+      (settings.gameMode === 'custom' ? 'manual' : 'automatic');
+
+    // For manual distribution, validate exact customRoles count against eligible player count
+    if (method === 'manual') {
       const customRoleCounts: Partial<Record<RoleId, number>> = {};
       const customRoles = settings.customRoles as Partial<Record<RoleId, number>> | undefined;
       for (const [roleId, count] of Object.entries(customRoles || {})) {
@@ -256,20 +260,24 @@ export class MatchManager extends EventEmitter<MatchManagerEvents> {
       .map(p => p.id);
 
     let distributionResult;
+    const method =
+      settings.distributionMethod ||
+      (settings.gameMode === 'custom' ? 'manual' : 'automatic');
+    const customRoles = settings.customRoles as Partial<Record<RoleId, number>> | undefined;
+    const selections: RoleSelection[] = Object.entries(customRoles || {})
+      .filter((entry): entry is [string, number] => typeof entry[1] === 'number' && entry[1] > 0)
+      .map(([roleId, count]) => ({
+        roleId: roleId as RoleId,
+        count,
+        locked: true,
+      }));
 
-    if (settings.gameMode === 'custom') {
-      // Manual distribution for custom mode
-      const customRoles = settings.customRoles as Partial<Record<RoleId, number>> | undefined;
-      const selections: RoleSelection[] = Object.entries(customRoles || {})
-        .filter((entry): entry is [string, number] => typeof entry[1] === 'number' && entry[1] > 0)
-        .map(([roleId, count]) => ({
-          roleId: roleId as RoleId,
-          count,
-          locked: true,
-        }));
+    if (method === 'manual') {
       distributionResult = validateManualDistribution(selections, playerCount);
+    } else if (method === 'hybrid') {
+      const { calculateHybridDistribution } = require('@mafia-after-dark/game-engine');
+      distributionResult = calculateHybridDistribution(selections, playerCount, settings.gameMode, settings);
     } else {
-      // Automatic distribution for standard modes
       distributionResult = calculateAutomaticDistribution(playerCount, settings.gameMode, settings);
     }
 

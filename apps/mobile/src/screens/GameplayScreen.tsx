@@ -4,8 +4,9 @@
  */
 
 import React, { useEffect, useRef, useState, useCallback } from 'react';
-import { View, FlatList, Keyboard, ScrollView, Animated } from 'react-native';
+import { View, FlatList, Keyboard, ScrollView, Animated, StyleSheet, TouchableOpacity } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { NoirScene, AtmosphericVfx } from '../artwork';
 import {
   useSharedValue,
   useAnimatedStyle,
@@ -884,8 +885,45 @@ export function GameplayScreen(): React.ReactElement {
   };
 
   // Render main layout
+  const sceneVariant =
+    currentPhase === 'night' || currentPhase === 'dawn'
+      ? 'night'
+      : currentPhase === 'morning' || currentPhase === 'discussion'
+      ? 'morning'
+      : 'city-skyline';
+
   return (
     <View style={{ flex: 1, backgroundColor: Theme.semanticColors.background, paddingTop: insets.top, paddingBottom: insets.bottom }}>
+      {/* Subtle phase-specific atmospheric backdrop */}
+      <View style={[StyleSheet.absoluteFillObject, { opacity: 0.25 }]} pointerEvents="none">
+        <NoirScene variant={sceneVariant} height={240} />
+        <AtmosphericVfx
+          variant={currentPhase === 'night' ? 'rain' : 'motes'}
+          height={240}
+        />
+      </View>
+
+      {/* Spectator status banner when eliminated */}
+      {!alive && currentPhase !== 'lobby' && currentPhase !== 'results' ? (
+        <View
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: Theme.spacing.sm,
+            paddingHorizontal: Theme.spacing.lg,
+            paddingVertical: Theme.spacing.xs,
+            backgroundColor: Theme.semanticColors.surface,
+            borderBottomWidth: Theme.borderWidth.hairline,
+            borderBottomColor: Theme.semanticColors.borderSubtle,
+          }}
+        >
+          <Icon name="eye" size={16} color="textSecondary" />
+          <Text variant="labelXSmall" color="textSecondary" style={{ flex: 1 }}>
+            Spectator Mode • Observing public phases only
+          </Text>
+        </View>
+      ) : null}
+
       {/* Animated phase content */}
       <Animated.View style={[animatedPhaseStyle, { flex: 1 }]}>
         {renderPhaseContent()}
@@ -897,7 +935,7 @@ export function GameplayScreen(): React.ReactElement {
           style={[
             StyleSheet.absoluteFillObject,
             animatedRoleCardStyle,
-            { backgroundColor: 'rgba(0,0,0,0.8)', justifyContent: 'center', alignItems: 'center', zIndex: 100 }
+            { backgroundColor: 'rgba(0,0,0,0.85)', justifyContent: 'center', alignItems: 'center', zIndex: 100 }
           ]}
           onTouchStart={handleRoleCardClose}
         >
@@ -909,28 +947,54 @@ export function GameplayScreen(): React.ReactElement {
         </Animated.View>
       )}
 
-      {/* Bottom microphone control (persistent) */}
+      {/* Persistent non-overlapping footer bar */}
       {currentPhase !== 'lobby' && currentPhase !== 'role-reveal' && (
-        <Box
+        <View
           style={{
-            position: 'absolute',
-            bottom: Theme.spacing.lg,
-            left: Theme.spacing.lg,
-            right: Theme.spacing.lg,
-            zIndex: 50,
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: Theme.spacing.md,
+            paddingHorizontal: Theme.spacing.lg,
+            paddingVertical: Theme.spacing.sm,
+            borderTopWidth: Theme.borderWidth.hairline,
+            borderTopColor: Theme.semanticColors.borderSubtle,
+            backgroundColor: Theme.semanticColors.background,
           }}
         >
-          <MicrophoneControl
-            muted={microphoneMuted}
-            connected={microphoneConnected}
-            speaking={speakingPlayers.has(myPlayerId!)}
-            onToggle={handleMicToggle}
-            permission={voicePermission}
-          />
-        </Box>
+          <View style={{ flex: 1 }}>
+            <MicrophoneControl
+              muted={microphoneMuted}
+              connected={microphoneConnected}
+              speaking={speakingPlayers.has(myPlayerId!)}
+              onToggle={handleMicToggle}
+              permission={voicePermission}
+            />
+          </View>
+          {myRole ? (
+            <TouchableOpacity
+              onPress={() => setShowRoleCard(true)}
+              activeOpacity={0.75}
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 6,
+                paddingHorizontal: Theme.spacing.md,
+                minHeight: 44,
+                borderRadius: Theme.borderRadius.md,
+                backgroundColor: Theme.semanticColors.surface,
+                borderWidth: Theme.borderWidth.hairline,
+                borderColor: Theme.semanticColors.borderDefault,
+              }}
+              accessibilityLabel="View my private role"
+            >
+              <Icon name="eye" size={16} color="brandPrimary" />
+              <Text variant="labelSmall" color="brandPrimary">
+                My Role
+              </Text>
+            </TouchableOpacity>
+          ) : null}
+        </View>
       )}
     </View>
   );
 }
-
-import { StyleSheet } from 'react-native';

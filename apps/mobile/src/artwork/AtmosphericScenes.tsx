@@ -21,6 +21,7 @@ import { Colors } from '../theme';
 
 export type NoirSceneVariant =
   | 'city-skyline'
+  | 'gathering-table'
   | 'night'
   | 'morning'
   | 'town-victory'
@@ -36,6 +37,7 @@ interface NoirSceneProps {
 
 const SCENE_PALETTES: Record<NoirSceneVariant, { top: string; mid: string; glow: string; fog: string }> = {
   'city-skyline': { top: '#090A0D', mid: '#14161D', glow: Colors.antiqueGold, fog: '#1F2330' },
+  'gathering-table': { top: '#0B0A0C', mid: '#181412', glow: Colors.antiqueGold, fog: '#261D17' },
   night: { top: '#07090E', mid: '#0F1522', glow: Colors.steelBlueLight, fog: '#172233' },
   morning: { top: '#171310', mid: '#261F18', glow: Colors.champagne, fog: '#33291F' },
   'town-victory': { top: '#0B121A', mid: '#182636', glow: Colors.steelBlueGlow, fog: '#22364C' },
@@ -50,6 +52,53 @@ export function NoirScene({
   height = 240,
 }: NoirSceneProps): React.ReactElement {
   const palette = SCENE_PALETTES[variant];
+
+  if (variant === 'gathering-table') {
+    return (
+      <Svg width={width} height={height} viewBox="0 0 400 200" preserveAspectRatio="xMidYMid slice">
+        <Defs>
+          <LinearGradient id="room_bg" x1="0%" y1="0%" x2="0%" y2="100%">
+            <Stop offset="0%" stopColor="#0B0A0D" />
+            <Stop offset="70%" stopColor="#171311" />
+            <Stop offset="100%" stopColor="#0D0E11" />
+          </LinearGradient>
+          <RadialGradient id="lamp_cone" cx="50%" cy="18%" r="65%">
+            <Stop offset="0%" stopColor={Colors.champagne} stopOpacity="0.42" />
+            <Stop offset="45%" stopColor={Colors.antiqueGold} stopOpacity="0.16" />
+            <Stop offset="100%" stopColor="#0B0A0D" stopOpacity="0" />
+          </RadialGradient>
+          <LinearGradient id="table_wood" x1="0%" y1="0%" x2="100%" y2="0%">
+            <Stop offset="0%" stopColor="#1B130F" />
+            <Stop offset="50%" stopColor="#32231B" />
+            <Stop offset="100%" stopColor="#1B130F" />
+          </LinearGradient>
+        </Defs>
+
+        <Rect x="0" y="0" width="400" height="200" fill="url(#room_bg)" />
+        {/* Warm arched parlor windows */}
+        <Path d="M62 128 L62 60 Q82 40 102 60 L102 128 Z" fill="#13151C" stroke="#262830" strokeWidth="1.5" />
+        <Path d="M298 128 L298 60 Q318 40 338 60 L338 128 Z" fill="#13151C" stroke="#262830" strokeWidth="1.5" />
+
+        {/* Hanging lamp cord & shade */}
+        <Line x1="200" y1="0" x2="200" y2="34" stroke="#2B2623" strokeWidth="2" />
+        <Polygon points="178,44 222,44 210,32 190,32" fill="#2A211B" stroke={Colors.antiqueGold} strokeWidth="1" />
+        <Polygon points="178,44 222,44 335,200 65,200" fill="url(#lamp_cone)" />
+        <Circle cx="200" cy="46" r="5" fill={Colors.champagne} fillOpacity="0.9" />
+
+        {/* Distant chair silhouettes around table */}
+        <Path d="M110 144 L110 112 L134 112 L134 144" stroke="#1E1815" strokeWidth="3" fill="none" />
+        <Path d="M266 144 L266 112 L290 112 L290 144" stroke="#1E1815" strokeWidth="3" fill="none" />
+
+        {/* Round wooden gathering table */}
+        <Ellipse cx="200" cy="162" rx="138" ry="26" fill="url(#table_wood)" stroke={Colors.antiqueGold} strokeOpacity="0.35" strokeWidth="1.2" />
+        <Ellipse cx="200" cy="160" rx="112" ry="16" fill="none" stroke={Colors.champagne} strokeOpacity="0.14" strokeWidth="0.8" />
+        {/* Dossier & candle on table */}
+        <Rect x="182" y="152" width="26" height="14" rx="1.5" fill="#221D1A" stroke={Colors.antiqueGold} strokeOpacity="0.4" strokeWidth="0.8" />
+        <Rect x="218" y="148" width="4" height="12" fill="#E8E2D7" fillOpacity="0.7" />
+        <Circle cx="220" cy="145" r="3" fill={Colors.champagne} fillOpacity="0.85" />
+      </Svg>
+    );
+  }
 
   return (
     <Svg width={width} height={height} viewBox="0 0 400 220" preserveAspectRatio="xMidYMid slice">

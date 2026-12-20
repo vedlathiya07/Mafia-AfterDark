@@ -212,11 +212,6 @@ export class RoleRegistry {
     const role = this.getRole(roleId);
     if (!role) return 0;
 
-    // Use default count if specified
-    if (role.defaultCount !== undefined && role.defaultCount > 0) {
-      return Math.min(role.defaultCount, playerCount);
-    }
-
     // Auto-calculate based on player count and game mode
     return this.calculateAutoCount(roleId, playerCount, gameMode);
   }
@@ -323,6 +318,11 @@ export class RoleRegistry {
     // Check for overpowered configurations
     if (factionCounts.mafia >= factionCounts.town && playerCount > 4) {
       errors.push('Mafia cannot equal or exceed Town at game start');
+    }
+
+    // Validate Executioner target feasibility
+    if ((roleCounts.executioner || 0) > 0 && factionCounts.town === 0) {
+      errors.push('Executioner requires at least one Town player as a target');
     }
 
     return { valid: errors.length === 0, errors };

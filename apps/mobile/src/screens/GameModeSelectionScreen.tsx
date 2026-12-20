@@ -1,123 +1,60 @@
 /**
  * Mafia: After Dark - Game Mode Selection Screen
- * Editorial selection of the six game modes, syncing directly to room settings.
+ * Distinctive editorial mode gallery powered by authoritative MODE_CONFIG_REGISTRY.
  */
 
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { View, TouchableOpacity } from 'react-native';
-import Animated, {
-  useSharedValue,
-  useAnimatedStyle,
-  withTiming,
-  withSpring,
-} from 'react-native-reanimated';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import { Text, Button, Icon, ScreenContainer, IconName } from '../components/primitives';
-import { Theme, Easings } from '../theme';
-import { GameMode } from '@mafia-after-dark/shared';
+import { Theme } from '../theme';
+import {
+  GameMode,
+  MODE_CONFIG_REGISTRY,
+  getModeConfig,
+  clampPlayerCountForMode,
+} from '@mafia-after-dark/shared';
 import { RootStackParamList } from '../navigation/types';
 import { useGameStore } from '../store/gameStore';
 import { socketService } from '../services/socketService';
 
 type RouteParams = RouteProp<RootStackParamList, 'GameModeSelection'>;
 
-interface ModeDefinition {
-  id: GameMode;
-  label: string;
-  tagline: string;
-  description: string;
-  icon: IconName;
-  players: string;
-  duration: string;
-  complexity: string;
-}
-
-const GAME_MODES_DATA: ModeDefinition[] = [
-  {
-    id: 'classic',
-    label: 'Classic Mafia',
-    tagline: 'Balanced Deduction',
-    description: 'Traditional Mafia rules with Citizen, Police, Doctor, Mafia, and Jester.',
-    icon: 'shield-check',
-    players: '7–15',
-    duration: '20–40m',
-    complexity: 'Standard',
-  },
-  {
-    id: 'quick',
-    label: 'Quick Match',
-    tagline: 'Rapid Session',
-    description: 'Fast-paced 5–7 player games with brisk night and discussion timers.',
-    icon: 'timer',
-    players: '5–7',
-    duration: '10–15m',
-    complexity: 'Simple',
-  },
-  {
-    id: 'mystery',
-    label: 'Mystery Mode',
-    tagline: 'Uncharted Roster',
-    description: 'Roles remain concealed until revealed; no two nights read alike.',
-    icon: 'help-circle',
-    players: '7–12',
-    duration: '15–25m',
-    complexity: 'Moderate',
-  },
-  {
-    id: 'advanced',
-    label: 'Advanced Mode',
-    tagline: 'Full 11-Role Pool',
-    description: 'Vigilante, Spy, Mayor, Assassin, Survivor, and Executioner enter play.',
-    icon: 'crown',
-    players: '9–15',
-    duration: '30–50m',
-    complexity: 'Complex',
-  },
-  {
-    id: 'chaos',
-    label: 'Chaos Mode',
-    tagline: 'High Variance',
-    description: 'Expanded special role counts and unpredictable faction dynamics.',
-    icon: 'sparkles',
-    players: '10–16',
-    duration: '25–40m',
-    complexity: 'Chaotic',
-  },
-  {
-    id: 'custom',
-    label: 'Custom Mode',
-    tagline: 'Host Handcrafted',
-    description: 'Set exact counts for every role in the Role Configuration screen.',
-    icon: 'cog',
-    players: '5–16',
-    duration: 'Variable',
-    complexity: 'Custom',
-  },
-];
+const MODE_ICONS: Record<GameMode, IconName> = {
+  classic: 'shield-check',
+  quick: 'timer',
+  mystery: 'help-circle',
+  advanced: 'crown',
+  chaos: 'sparkles',
+  custom: 'cog',
+};
 
 export function GameModeSelectionScreen(): React.ReactElement {
   const navigation = useNavigation();
   const route = useRoute<RouteParams>();
   const { isHost, roomCode } = route.params;
-  const currentMode = useGameStore((s) => s.currentRoom?.settings?.gameMode || 'classic');
-  const [selectedMode, setSelectedMode] = useState<GameMode>(currentMode);
+  const currentSettings = useGameStore((s) => s.currentRoom?.settings);
+  const [selectedMode, setSelectedMode] = useState<GameMode>(currentSettings?.gameMode || 'classic');
 
-  const listOpacity = useSharedValue(0);
-  const listTranslateY = useSharedValue(16);
-
-  const animatedListStyle = useAnimatedStyle(() => ({
-    opacity: listOpacity.value,
-    transform: [{ translateY: listTranslateY.value }],
-  }));
-
-  useEffect(() => {
-    listOpacity.value = withTiming(1, { duration: 350, easing: Easings.smoothOut });
-    listTranslateY.value = withSpring(0, { damping: 20, stiffness: 180 });
-  }, [listOpacity, listTranslateY]);
+  const modes = Object.values(MODE_CONFIG_REGISTRY);
 
   const handleConfirm = () => {
     if (isHost && roomCode) {
-      socketService.updateRoomSettings({ gameMode: selectedMode });
+      const cfg = getModeConfig(selectedMode);
+      const nextPlayers = clampPlayerCountForMode(
+        selectedMode,
+        currentSettings?.playerCount || cfg.defaultPlayers
+      );
+      socketService.updateRoomSettings({
+        gameMode: selectedMode,
+        playerCount: nextPlayers,
+        maxPlayers: Math.max(nextPlayers, Math.min(cfg.maxPlayers, currentSettings?.maxPlayers || cfg.maxPlayers)),
+        nightDuration: cfg.defaultDurations.night,
+        discussionDuration: cfg.defaultDurations.discussion,
+        votingDuration: cfg.defaultDurations.voting,
+        revoteDuration: cfg.defaultDurations.revote,
+        distributionMethod: cfg.distributionRule === 'manual' ? 'manual' : 'automatic',
+      });
     }
     if (selectedMode === 'custom' && roomCode) {
       navigation.navigate('RoleConfiguration', { roomCode });
@@ -152,7 +89,7 @@ export function GameModeSelectionScreen(): React.ReactElement {
               Game Mode
             </Text>
             <Text variant="bodySmall" color="textSecondary">
-              Select the ruleset for this gathering
+              Authoritative rulesets & player capacities
             </Text>
           </View>
         </View>
@@ -173,15 +110,15 @@ export function GameModeSelectionScreen(): React.ReactElement {
               variant="primary"
               size="lg"
               fullWidth
-              label={selectedMode === 'custom' ? 'Configure Custom Roles' : 'Apply Game Mode'}
+              label={selectedMode === 'custom' ? 'Configure Custom Cast' : 'Apply Game Mode'}
               onPress={handleConfirm}
             />
           </View>
         ) : undefined
       }
     >
-      <Animated.View style={animatedListStyle}>
-        {GAME_MODES_DATA.map((mode, index) => {
+      <View>
+        {modes.map((mode, index) => {
           const isSelected = selectedMode === mode.id;
           return (
             <TouchableOpacity
@@ -192,12 +129,12 @@ export function GameModeSelectionScreen(): React.ReactElement {
               style={{
                 paddingVertical: Theme.spacing.lg,
                 paddingHorizontal: Theme.spacing.md,
-                borderBottomWidth: index < GAME_MODES_DATA.length - 1 ? Theme.borderWidth.hairline : 0,
+                borderBottomWidth: index < modes.length - 1 ? Theme.borderWidth.hairline : 0,
                 borderBottomColor: Theme.semanticColors.borderSubtle,
                 borderLeftWidth: 3,
                 borderLeftColor: isSelected ? Theme.semanticColors.brandPrimary : 'transparent',
                 backgroundColor: isSelected
-                  ? Theme.semanticColors.brandPrimary + '12'
+                  ? Theme.semanticColors.brandPrimary + '14'
                   : 'transparent',
               }}
               testID={`mode-option-${mode.id}`}
@@ -205,8 +142,8 @@ export function GameModeSelectionScreen(): React.ReactElement {
               <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: Theme.spacing.md }}>
                 <View
                   style={{
-                    width: 40,
-                    height: 40,
+                    width: 42,
+                    height: 42,
                     borderRadius: Theme.borderRadius.md,
                     backgroundColor: isSelected
                       ? Theme.semanticColors.brandPrimary + '24'
@@ -216,7 +153,7 @@ export function GameModeSelectionScreen(): React.ReactElement {
                   }}
                 >
                   <Icon
-                    name={mode.icon}
+                    name={MODE_ICONS[mode.id]}
                     size={20}
                     color={isSelected ? 'brandPrimary' : 'textSecondary'}
                   />
@@ -240,7 +177,7 @@ export function GameModeSelectionScreen(): React.ReactElement {
                   </View>
 
                   <Text variant="labelXSmall" color="textMuted" style={{ marginTop: 2 }}>
-                    {mode.tagline} • {mode.players} players • {mode.duration}
+                    {mode.tagline} • {mode.minPlayers}–{mode.maxPlayers} players • Night {mode.defaultDurations.night}s / Vote {mode.defaultDurations.voting}s
                   </Text>
 
                   <Text variant="bodySmall" color="textSecondary" style={{ marginTop: Theme.spacing.xs }}>
@@ -251,7 +188,7 @@ export function GameModeSelectionScreen(): React.ReactElement {
             </TouchableOpacity>
           );
         })}
-      </Animated.View>
+      </View>
     </ScreenContainer>
   );
 }

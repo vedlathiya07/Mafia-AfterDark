@@ -1,124 +1,214 @@
 /**
  * Mafia: After Dark - Role Configuration Screen
- * Compact faction-grouped role setup with live slot tracking and authoritative sync.
+ * Character-selection experience using authoritative game-engine distribution,
+ * compact portraits, modal dossier inspection, and real backend persistence.
  */
 
 import React, { useState, useEffect, useMemo } from 'react';
-import { View, TouchableOpacity } from 'react-native';
-import Animated, {
-  useSharedValue,
-  useAnimatedStyle,
-  withTiming,
-  withSpring,
-} from 'react-native-reanimated';
+import { View, TouchableOpacity, Modal, Pressable, ScrollView } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import {
   Text,
   Button,
   Icon,
   QuantitySelector,
-  RadioGroup,
+  Dropdown,
   ScreenContainer,
-  IconName,
 } from '../components/primitives';
-import { Theme, Easings } from '../theme';
-import { roleRegistry, ROLES } from '@mafia-after-dark/game-engine';
-import { RoleId, Faction, RoomSettings, GameMode } from '@mafia-after-dark/shared';
+import { RolePortrait } from '../artwork';
+import { Theme } from '../theme';
+import {
+  roleRegistry,
+  ROLES,
+  calculateAutomaticDistribution,
+  calculateHybridDistribution,
+  RoleSelection,
+} from '@mafia-after-dark/game-engine';
+import {
+  RoleId,
+  Faction,
+  RoomSettings,
+  GameMode,
+  Role,
+  getModeConfig,
+  clampPlayerCountForMode,
+} from '@mafia-after-dark/shared';
 import { useGameStore } from '../store/gameStore';
 import { socketService } from '../services/socketService';
 
-const FACTION_GROUPS: { faction: Faction; label: string; icon: IconName }[] = [
-  { faction: 'town', label: 'Town Faction', icon: 'shield' },
-  { faction: 'mafia', label: 'Mafia Syndicate', icon: 'mask' },
-  { faction: 'neutral', label: 'Neutral Agents', icon: 'target' },
+const DISTRIBUTION_OPTIONS: {
+  value: 'automatic' | 'hybrid' | 'manual';
+  label: string;
+  description: string;
+}[] = [
+  {
+    value: 'automatic',
+    label: 'Automatic',
+    description: 'Server builds a balanced cast automatically for connected players',
+  },
+  {
+    value: 'hybrid',
+    label: 'Hybrid',
+    description: 'Lock your chosen roles and auto-fill remaining slots at match start',
+  },
+  {
+    value: 'manual',
+    label: 'Manual',
+    description: 'Exact role counts configured by the host (must match player count)',
+  },
 ];
 
-function buildAutoCounts(targetPlayers: number, mode: GameMode): Partial<Record<RoleId, number>> {
-  const counts: Partial<Record<RoleId, number>> = {};
-  for (const role of Object.values(ROLES)) {
-    const def = roleRegistry.getDefaultCount(role.id, targetPlayers, mode);
-    if (def > 0) {
-      counts[role.id] = def;
-    }
+const FACTION_FILTERS: { value: Faction | 'all'; label: string }[] = [
+  { value: 'all', label: 'All Factions (11)' },
+  { value: 'town', label: 'Town Faction (6)' },
+  { value: 'mafia', label: 'Mafia Syndicate (1)' },
+  { value: 'neutral', label: 'Neutral Agents (4)' },
+];
+
+const FACTION_COLORS: Record<Faction, string> = {
+  town: Theme.semanticColors.faction.town.primary,
+  mafia: Theme.semanticColors.faction.mafia.primary,
+  neutral: Theme.semanticColors.faction.neutral.primary,
+};
+
+function computeBalancedCounts(
+  targetPlayers: number,
+  mode: GameMode,
+  settings: RoomSettings
+): Partial<Record<RoleId, number>> {
+  const result = calculateAutomaticDistribution(targetPlayers, mode, settings);
+  const clean: Partial<Record<RoleId, number>> = {};
+  for (const [id, count] of Object.entries(result.roleCounts)) {
+    if (count > 0) clean[id as RoleId] = count;
   }
-  return counts;
+  return clean;
 }
 
 export function RoleConfigurationScreen(): React.ReactElement {
   const navigation = useNavigation();
+  const insets = useSafeAreaInsets();
   const currentRoom = useGameStore((s) => s.currentRoom);
   const roomSettings = currentRoom?.settings;
 
-  const [distributionMethod, setDistributionMethod] = useState<'auto' | 'manual' | 'hybrid'>(
-    roomSettings?.gameMode === 'custom' ? 'manual' : 'auto'
+  const gameMode: GameMode = roomSettings?.gameMode || 'classic';
+  const modeConfig = getModeConfig(gameMode);
+
+  const initialExpectedPlayers = clampPlayerCountForMode(
+    gameMode,
+    roomSettings?.playerCount || roomSettings?.maxPlayers || modeConfig.defaultPlayers
   );
-  const [gameMode] = useState<GameMode>(roomSettings?.gameMode || 'classic');
-  const [playerCount, setPlayerCount] = useState<number>(
-    roomSettings?.playerCount || roomSettings?.maxPlayers || 7
+
+  const [distributionMethod, setDistributionMethod] = useState<'automatic' | 'hybrid' | 'manual'>(
+    roomSettings?.distributionMethod || (gameMode === 'custom' ? 'manual' : 'automatic')
   );
+  const [expectedPlayers, setExpectedPlayers] = useState<number>(initialExpectedPlayers);
+  const [factionFilter, setFactionFilter] = useState<Faction | 'all'>('all');
+  const [inspectRole, setInspectRole] = useState<Role | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  const fallbackSettings: RoomSettings = useMemo(
+    () => ({
+      gameMode,
+      playerCount: expectedPlayers,
+      maxPlayers: roomSettings?.maxPlayers || modeConfig.maxPlayers,
+      nightDuration: roomSettings?.nightDuration || modeConfig.defaultDurations.night,
+      discussionDuration: roomSettings?.discussionDuration || modeConfig.defaultDurations.discussion,
+      votingDuration: roomSettings?.votingDuration || modeConfig.defaultDurations.voting,
+      revoteDuration: roomSettings?.revoteDuration || modeConfig.defaultDurations.revote,
+      roleReveal: roomSettings?.roleReveal || 'faction',
+      spectatorLevel: roomSettings?.spectatorLevel || 'limited',
+      voicePermissions: roomSettings?.voicePermissions || {
+        lobby: 'public',
+        roleReveal: 'restricted',
+        night: 'mafia-only',
+        morning: 'moderator',
+        discussion: 'living-public',
+        voting: 'configured',
+        spectator: 'separate',
+        results: 'public',
+      },
+      distributionMethod,
+      customRoles: roomSettings?.customRoles || {},
+      randomEvents: roomSettings?.randomEvents ?? false,
+      secretMissions: roomSettings?.secretMissions ?? false,
+    }),
+    [gameMode, expectedPlayers, roomSettings, modeConfig, distributionMethod]
+  );
+
   const [roleCounts, setRoleCounts] = useState<Partial<Record<RoleId, number>>>(() => {
-    if (roomSettings?.customRoles && Object.keys(roomSettings.customRoles).length > 0) {
-      return { ...roomSettings.customRoles };
+    const saved = roomSettings?.customRoles;
+    if (saved && Object.values(saved).some((v) => (v || 0) > 0)) {
+      return { ...saved };
     }
-    return buildAutoCounts(roomSettings?.playerCount || 7, roomSettings?.gameMode || 'classic');
+    return computeBalancedCounts(initialExpectedPlayers, gameMode, fallbackSettings);
   });
 
-  const formOpacity = useSharedValue(0);
-  const formTranslateY = useSharedValue(16);
-
-  const animatedStyle = useAnimatedStyle(() => ({
-    opacity: formOpacity.value,
-    transform: [{ translateY: formTranslateY.value }],
-  }));
-
   useEffect(() => {
-    formOpacity.value = withTiming(1, { duration: 350, easing: Easings.smoothOut });
-    formTranslateY.value = withSpring(0, { damping: 20, stiffness: 180 });
-  }, [formOpacity, formTranslateY]);
+    if (distributionMethod === 'automatic') {
+      setRoleCounts(computeBalancedCounts(expectedPlayers, gameMode, fallbackSettings));
+    }
+  }, [distributionMethod, expectedPlayers, gameMode, fallbackSettings]);
 
   const totalAssigned = useMemo(
     () => Object.values(roleCounts).reduce((sum, count) => sum + (count || 0), 0),
     [roleCounts]
   );
 
-  const validation = useMemo(
-    () => roleRegistry.validateConfiguration(roleCounts, playerCount),
-    [roleCounts, playerCount]
+  const slotDelta = expectedPlayers - totalAssigned;
+
+  const validation = useMemo(() => {
+    if (distributionMethod === 'automatic') {
+      return { valid: true, errors: [] as string[] };
+    }
+    if (distributionMethod === 'hybrid') {
+      const selections: RoleSelection[] = Object.entries(roleCounts)
+        .filter(([, count]) => (count || 0) > 0)
+        .map(([roleId, count]) => ({ roleId: roleId as RoleId, count: count || 0, locked: true }));
+      const res = calculateHybridDistribution(selections, expectedPlayers, gameMode, fallbackSettings);
+      return { valid: res.valid, errors: res.errors };
+    }
+    return roleRegistry.validateConfiguration(roleCounts, expectedPlayers);
+  }, [distributionMethod, roleCounts, expectedPlayers, gameMode, fallbackSettings]);
+
+  const visibleRoles = useMemo(
+    () =>
+      Object.values(ROLES).filter((r) => factionFilter === 'all' || r.faction === factionFilter),
+    [factionFilter]
   );
 
-  const handleMethodChange = (method: 'auto' | 'manual' | 'hybrid') => {
-    setDistributionMethod(method);
-    if (method === 'auto') {
-      setRoleCounts(buildAutoCounts(playerCount, gameMode));
-    }
-  };
-
-  const handlePlayerCountChange = (count: number) => {
-    setPlayerCount(count);
-    if (distributionMethod === 'auto') {
-      setRoleCounts(buildAutoCounts(count, gameMode));
+  const handleMethodChange = (next: 'automatic' | 'hybrid' | 'manual') => {
+    setDistributionMethod(next);
+    if (next === 'automatic') {
+      setRoleCounts(computeBalancedCounts(expectedPlayers, gameMode, fallbackSettings));
+    } else if (totalAssigned === 0) {
+      setRoleCounts(computeBalancedCounts(expectedPlayers, gameMode, fallbackSettings));
     }
   };
 
   const handleRoleCountChange = (roleId: RoleId, count: number) => {
-    if (distributionMethod === 'auto') {
+    if (distributionMethod === 'automatic') {
       setDistributionMethod('hybrid');
     }
-    setRoleCounts((prev) => ({
-      ...prev,
-      [roleId]: count,
-    }));
+    setRoleCounts((prev) => ({ ...prev, [roleId]: count }));
   };
 
   const handleSave = () => {
-    if (!validation.valid) return;
-    const settings: Partial<RoomSettings> = {
-      gameMode: distributionMethod === 'manual' ? 'custom' : gameMode,
-      playerCount,
-      maxPlayers: playerCount,
-      customRoles: roleCounts,
-    };
-    socketService.updateRoomSettings(settings);
+    if (!validation.valid || saving) return;
+    setSaving(true);
+    const cleanRoles: Partial<Record<RoleId, number>> = {};
+    if (distributionMethod !== 'automatic') {
+      for (const [id, c] of Object.entries(roleCounts)) {
+        if (c && c > 0) cleanRoles[id as RoleId] = c;
+      }
+    }
+    socketService.updateRoomSettings({
+      gameMode,
+      playerCount: expectedPlayers,
+      maxPlayers: Math.max(roomSettings?.maxPlayers || expectedPlayers, expectedPlayers),
+      distributionMethod,
+      customRoles: cleanRoles,
+    });
     navigation.goBack();
   };
 
@@ -145,10 +235,15 @@ export function RoleConfigurationScreen(): React.ReactElement {
           </TouchableOpacity>
           <View style={{ flex: 1 }}>
             <Text variant="screenTitleSmall" color="textPrimary">
-              Role Configuration
+              Build Your Cast
             </Text>
             <Text variant="bodySmall" color="textSecondary">
-              {totalAssigned} / {playerCount} slots assigned
+              {totalAssigned} / {expectedPlayers} roles •{' '}
+              {slotDelta === 0
+                ? 'Balanced'
+                : slotDelta > 0
+                ? `${slotDelta} slots open`
+                : `${Math.abs(slotDelta)} excess roles`}
             </Text>
           </View>
         </View>
@@ -174,122 +269,225 @@ export function RoleConfigurationScreen(): React.ReactElement {
             variant="primary"
             size="lg"
             fullWidth
-            label="Save Role Setup"
-            disabled={!validation.valid}
+            label={saving ? 'Saving...' : 'Save Role Setup'}
+            disabled={!validation.valid || saving}
+            loading={saving}
             onPress={handleSave}
             testID="role-config-save"
           />
         </View>
       }
     >
-      <Animated.View style={[animatedStyle, { gap: Theme.spacing.lg }]}>
-        {/* Distribution Method */}
-        <View
-          style={{
-            paddingBottom: Theme.spacing.lg,
-            borderBottomWidth: Theme.borderWidth.hairline,
-            borderBottomColor: Theme.semanticColors.borderSubtle,
+      <View style={{ gap: Theme.spacing.md }}>
+        {/* Distribution Method & Expected Players */}
+        <Dropdown
+          label="Distribution Method"
+          value={distributionMethod}
+          options={DISTRIBUTION_OPTIONS}
+          onValueChange={(val) => {
+            if (val) handleMethodChange(val);
           }}
-        >
-          <Text variant="sectionHeadingSmall" color="textPrimary" style={{ marginBottom: Theme.spacing.md }}>
-            Distribution Mode
-          </Text>
-          <RadioGroup
-            value={distributionMethod}
-            onChange={(val) => handleMethodChange(val as 'auto' | 'manual' | 'hybrid')}
-            options={[
-              { value: 'auto', label: 'Automatic', description: 'Balanced preset for current player count' },
-              { value: 'hybrid', label: 'Hybrid', description: 'Start from preset and adjust individual roles' },
-              { value: 'manual', label: 'Manual', description: 'Full custom control over every slot' },
-            ]}
-          />
-        </View>
+          helperText={DISTRIBUTION_OPTIONS.find((d) => d.value === distributionMethod)?.description}
+          testID="role-config-method-dropdown"
+        />
 
-        {/* Target Player Count */}
         <View
           style={{
             flexDirection: 'row',
             alignItems: 'center',
             justifyContent: 'space-between',
-            paddingBottom: Theme.spacing.lg,
+            paddingVertical: Theme.spacing.sm,
             borderBottomWidth: Theme.borderWidth.hairline,
             borderBottomColor: Theme.semanticColors.borderSubtle,
           }}
         >
-          <View>
-            <Text variant="sectionHeadingSmall" color="textPrimary">
-              Target Players
+          <View style={{ flex: 1, marginRight: Theme.spacing.md }}>
+            <Text variant="label" color="textPrimary">
+              Expected Match Players
             </Text>
             <Text variant="bodyXSmall" color="textMuted">
-              Remaining slots: {Math.max(0, playerCount - totalAssigned)}
+              {modeConfig.label} supports {modeConfig.minPlayers}–{modeConfig.maxPlayers} players
             </Text>
           </View>
           <QuantitySelector
-            value={playerCount}
-            min={5}
-            max={16}
-            onChange={handlePlayerCountChange}
+            value={expectedPlayers}
+            min={modeConfig.minPlayers}
+            max={modeConfig.maxPlayers}
+            onChange={setExpectedPlayers}
             testID="role-config-player-stepper"
           />
         </View>
 
-        {/* Faction Role Lists */}
-        {FACTION_GROUPS.map((group) => {
-          const factionRoles = Object.values(ROLES).filter((r) => r.faction === group.faction);
-          return (
-            <View key={group.faction} style={{ gap: Theme.spacing.xs }}>
+        {/* Faction Filter + Quick Actions */}
+        <Dropdown
+          label="Filter by Faction"
+          value={factionFilter}
+          options={FACTION_FILTERS}
+          onValueChange={(val) => {
+            if (val) setFactionFilter(val);
+          }}
+        />
+
+        {distributionMethod !== 'automatic' ? (
+          <View style={{ flexDirection: 'row', gap: Theme.spacing.sm }}>
+            <View style={{ flex: 1 }}>
+              <Button
+                variant="secondary"
+                size="sm"
+                fullWidth
+                label="Balanced Preset"
+                onPress={() =>
+                  setRoleCounts(computeBalancedCounts(expectedPlayers, gameMode, fallbackSettings))
+                }
+              />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Button
+                variant="ghost"
+                size="sm"
+                fullWidth
+                label="Clear All"
+                onPress={() => setRoleCounts({})}
+              />
+            </View>
+          </View>
+        ) : null}
+
+        {/* Character Roster */}
+        <View>
+          {visibleRoles.map((role, idx) => {
+            const count = roleCounts[role.id] || 0;
+            const maxForRole =
+              role.id === 'citizen' ? expectedPlayers : Math.min(role.maxCount || 4, expectedPlayers);
+            const factionColor = FACTION_COLORS[role.faction];
+
+            return (
               <View
+                key={role.id}
                 style={{
                   flexDirection: 'row',
                   alignItems: 'center',
+                  paddingVertical: Theme.spacing.md,
+                  borderBottomWidth: idx < visibleRoles.length - 1 ? Theme.borderWidth.hairline : 0,
+                  borderBottomColor: Theme.semanticColors.borderSubtle,
                   gap: Theme.spacing.sm,
-                  paddingVertical: Theme.spacing.xs,
                 }}
               >
-                <Icon name={group.icon} size={18} color="brandPrimary" />
-                <Text variant="sectionHeadingSmall" color="textPrimary">
-                  {group.label}
-                </Text>
-              </View>
-
-              {factionRoles.map((role, idx) => {
-                const count = roleCounts[role.id] || 0;
-                const maxForRole = role.id === 'citizen' ? playerCount : Math.min(4, playerCount);
-                return (
-                  <View
-                    key={role.id}
-                    style={{
-                      flexDirection: 'row',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      paddingVertical: Theme.spacing.md,
-                      borderBottomWidth: idx < factionRoles.length - 1 ? Theme.borderWidth.hairline : 0,
-                      borderBottomColor: Theme.semanticColors.borderSubtle,
-                    }}
-                  >
-                    <View style={{ flex: 1, marginRight: Theme.spacing.md }}>
-                      <Text variant="body" color="textPrimary">
+                <TouchableOpacity
+                  onPress={() => setInspectRole(role)}
+                  style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: Theme.spacing.md }}
+                  activeOpacity={0.75}
+                >
+                  <RolePortrait roleId={role.id} size={46} />
+                  <View style={{ flex: 1 }}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                      <Text variant="body" color="textPrimary" style={{ fontWeight: '600' }}>
                         {role.name}
                       </Text>
-                      <Text variant="bodyXSmall" color="textMuted" numberOfLines={2}>
-                        {role.ability}
+                      <Text
+                        variant="labelXSmall"
+                        style={{ color: factionColor, textTransform: 'capitalize' }}
+                      >
+                        {role.faction}
                       </Text>
                     </View>
-                    <QuantitySelector
-                      value={count}
-                      min={0}
-                      max={maxForRole}
-                      onChange={(val) => handleRoleCountChange(role.id, val)}
-                      disabled={distributionMethod === 'auto'}
-                      testID={`role-count-${role.id}`}
-                    />
+                    <Text variant="bodyXSmall" color="textMuted" numberOfLines={1}>
+                      {role.ability}
+                    </Text>
                   </View>
-                );
-              })}
+                </TouchableOpacity>
+
+                <QuantitySelector
+                  value={count}
+                  min={0}
+                  max={maxForRole}
+                  onChange={(val) => handleRoleCountChange(role.id, val)}
+                  disabled={distributionMethod === 'automatic'}
+                  testID={`role-count-${role.id}`}
+                />
+              </View>
+            );
+          })}
+        </View>
+      </View>
+
+      {/* Role Dossier Inspection Sheet */}
+      <Modal
+        visible={inspectRole !== null}
+        transparent
+        animationType="fade"
+        statusBarTranslucent
+        onRequestClose={() => setInspectRole(null)}
+      >
+        <View style={{ flex: 1, justifyContent: 'flex-end' }}>
+          <Pressable
+            style={{
+              position: 'absolute',
+              top: 0,
+              left: 0,
+              right: 0,
+              bottom: 0,
+              backgroundColor: Theme.semanticColors.overlay,
+            }}
+            onPress={() => setInspectRole(null)}
+          />
+          {inspectRole ? (
+            <View
+              style={{
+                backgroundColor: Theme.semanticColors.surface,
+                borderTopLeftRadius: Theme.borderRadius.xl,
+                borderTopRightRadius: Theme.borderRadius.xl,
+                paddingHorizontal: Theme.spacing.lg,
+                paddingTop: Theme.spacing.lg,
+                paddingBottom: Math.max(insets.bottom, Theme.spacing.lg),
+                maxHeight: '75%',
+              }}
+            >
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: Theme.spacing.md, marginBottom: Theme.spacing.md }}>
+                <RolePortrait roleId={inspectRole.id} size={64} />
+                <View style={{ flex: 1 }}>
+                  <Text variant="sectionHeading" color="textPrimary">
+                    {inspectRole.name}
+                  </Text>
+                  <Text
+                    variant="labelSmall"
+                    style={{ color: FACTION_COLORS[inspectRole.faction], textTransform: 'capitalize' }}
+                  >
+                    {inspectRole.faction} Faction
+                  </Text>
+                </View>
+                <TouchableOpacity onPress={() => setInspectRole(null)}>
+                  <Icon name="close" size={20} color="textSecondary" />
+                </TouchableOpacity>
+              </View>
+              <ScrollView showsVerticalScrollIndicator={false}>
+                <Text variant="label" color="brandPrimary" style={{ marginBottom: 4 }}>
+                  Ability
+                </Text>
+                <Text variant="bodySmall" color="textSecondary" style={{ marginBottom: Theme.spacing.md }}>
+                  {inspectRole.ability}
+                </Text>
+                <Text variant="label" color="brandPrimary" style={{ marginBottom: 4 }}>
+                  Victory Condition
+                </Text>
+                <Text variant="bodySmall" color="textSecondary" style={{ marginBottom: Theme.spacing.md }}>
+                  {inspectRole.objective}
+                </Text>
+                {inspectRole.restrictions ? (
+                  <>
+                    <Text variant="label" color="brandPrimary" style={{ marginBottom: 4 }}>
+                      Restrictions
+                    </Text>
+                    <Text variant="bodySmall" color="textSecondary">
+                      {inspectRole.restrictions}
+                    </Text>
+                  </>
+                ) : null}
+              </ScrollView>
             </View>
-          );
-        })}
-      </Animated.View>
+          ) : null}
+        </View>
+      </Modal>
     </ScreenContainer>
   );
 }

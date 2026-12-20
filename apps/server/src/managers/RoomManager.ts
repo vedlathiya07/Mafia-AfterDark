@@ -104,10 +104,12 @@ export class RoomManager extends EventEmitter<RoomManagerEvents> {
       lastPing: now,
     };
 
+    const maxPlayers = options.settings.maxPlayers || config.maxPlayersPerRoom;
+    const expectedPlayers = options.settings.playerCount || maxPlayers;
     const defaultSettings: RoomSettings = {
       gameMode: options.settings.gameMode || 'classic',
-      playerCount: 1,
-      maxPlayers: options.settings.maxPlayers || config.maxPlayersPerRoom,
+      playerCount: Math.min(expectedPlayers, maxPlayers),
+      maxPlayers,
       nightDuration: options.settings.nightDuration || 60,
       discussionDuration: options.settings.discussionDuration || 120,
       votingDuration: options.settings.votingDuration || 60,
@@ -115,6 +117,7 @@ export class RoomManager extends EventEmitter<RoomManagerEvents> {
       roleReveal: options.settings.roleReveal || 'faction',
       spectatorLevel: options.settings.spectatorLevel || 'limited',
       voicePermissions: options.settings.voicePermissions || this.getDefaultVoicePermissions(),
+      distributionMethod: options.settings.distributionMethod || (options.settings.gameMode === 'custom' ? 'manual' : 'automatic'),
       customRoles: options.settings.customRoles || {},
       randomEvents: options.settings.randomEvents ?? false,
       secretMissions: options.settings.secretMissions ?? false,
@@ -225,7 +228,6 @@ export class RoomManager extends EventEmitter<RoomManagerEvents> {
 
     room.players.set(playerId, player);
     room.sessionTokens.set(playerId, sessionToken);
-    room.settings.playerCount = room.players.size;
     room.updatedAt = now;
 
     logger.info('Player joined room', { roomId, roomCode: room.code, playerId, nickname: options.nickname });
@@ -249,7 +251,6 @@ export class RoomManager extends EventEmitter<RoomManagerEvents> {
 
     room.players.delete(playerId);
     room.sessionTokens.delete(playerId);
-    room.settings.playerCount = room.players.size;
     room.updatedAt = Date.now();
 
     this.emit('room:player-left', roomId, playerId);
