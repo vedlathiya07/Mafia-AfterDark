@@ -6,13 +6,17 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import { LocalProfile, LocalStats, Achievement, Title, MatchHistoryEntry, RoomSettings, GameMode, AudioSettings, SupportedLanguage, RoleId, Faction } from '@mafia-after-dark/shared';
-import { MMKVStorage } from '../storage/MMKVStorage';
+import { MMKVStorage, SessionStorage } from '../storage/MMKVStorage';
 
 export interface ProfileStoreState {
   // Profile
   profile: LocalProfile | null;
   stats: LocalStats;
   initialized: boolean;
+  onboardingCompleted: boolean;
+  _hasHydrated: boolean;
+  setHasHydrated: (hydrated: boolean) => void;
+  resetProfile: () => void;
 
   // Aliases for backward compatibility
   achievements: Achievement[];
@@ -104,6 +108,20 @@ export const useProfileStore = create<ProfileStoreState>()(
       profile: null,
       stats: defaultStats,
       initialized: false,
+      onboardingCompleted: false,
+      _hasHydrated: false,
+
+      setHasHydrated: (hydrated) => set({ _hasHydrated: hydrated }),
+
+      resetProfile: () => {
+        SessionStorage.clearSession();
+        set({
+          profile: null,
+          stats: defaultStats,
+          initialized: false,
+          onboardingCompleted: false,
+        });
+      },
 
       audioSettings: defaultAudioSettings,
       notificationsEnabled: true,
@@ -115,7 +133,8 @@ export const useProfileStore = create<ProfileStoreState>()(
       // Profile actions
       initializeProfile: (nickname, avatar) => {
         const now = Date.now();
-        const id = `player_${now}_${Math.random().toString(36).substr(2, 9)}`;
+        const existingId = get().profile?.id;
+        const id = existingId || `player_${now}_${Math.random().toString(36).substr(2, 9)}`;
         const initials = nickname.slice(0, 2).toUpperCase();
 
         set({
@@ -125,10 +144,11 @@ export const useProfileStore = create<ProfileStoreState>()(
             avatar,
             initials,
             language: get().profile?.language || 'en',
-            createdAt: now,
+            createdAt: get().profile?.createdAt || now,
             updatedAt: now,
           },
           initialized: true,
+          onboardingCompleted: true,
         });
       },
 
@@ -310,34 +330,68 @@ export const useProfileStore = create<ProfileStoreState>()(
         }
       },
 
-      clearAllData: () => set({
-        profile: null,
-        stats: defaultStats,
-        initialized: false,
-        audioSettings: defaultAudioSettings,
-        notificationsEnabled: true,
-        autoJoinVoice: true,
-        showTutorial: true,
-        reducedMotion: false,
-        animationIntensity: 'high',
-      }),
+      clearAllData: () => {
+        SessionStorage.clearSession();
+        set({
+          profile: null,
+          stats: defaultStats,
+          initialized: false,
+          onboardingCompleted: false,
+          audioSettings: defaultAudioSettings,
+          notificationsEnabled: true,
+          autoJoinVoice: true,
+          showTutorial: true,
+          reducedMotion: false,
+          animationIntensity: 'high',
+        });
+      },
     }),
     {
       name: 'mafia-after-dark-profile',
       storage: createJSONStorage(() => MMKVStorage),
-      version: 1,
+      version: 2,
+      partialize: (state) => ({
+        profile: state.profile,
+        stats: state.stats,
+        initialized: state.initialized,
+        onboardingCompleted: state.onboardingCompleted,
+        audioSettings: state.audioSettings,
+        notificationsEnabled: state.notificationsEnabled,
+        autoJoinVoice: state.autoJoinVoice,
+        showTutorial: state.showTutorial,
+        reducedMotion: state.reducedMotion,
+        animationIntensity: state.animationIntensity,
+      }),
+      onRehydrateStorage: () => (state) => {
+        if (state) {
+          // Ensure legacy profiles with valid nickname are marked onboarded
+          if (state.profile?.nickname && (!state.initialized || !state.onboardingCompleted)) {
+            state.initialized = true;
+            state.onboardingCompleted = true;
+          }
+          state.setHasHydrated(true);
+        }
+      },
       migrate: (persistedState: any, version: number) => {
-        if (version === 0) {
-          // Migration from v0 to v1
+        if (!persistedState || typeof persistedState !== 'object') {
+          return persistedState;
+        }
+        const hasValidProfile = Boolean(
+          persistedState.profile?.id && persistedState.profile?.nickname
+        );
+        if (version < 2) {
           return {
             ...persistedState,
+            initialized: persistedState.initialized || hasValidProfile,
+            onboardingCompleted:
+              persistedState.onboardingCompleted ?? (persistedState.initialized || hasValidProfile),
             stats: {
               ...defaultStats,
-              ...persistedState.stats,
+              ...(persistedState.stats || {}),
             },
             audioSettings: {
               ...defaultAudioSettings,
-              ...persistedState.audioSettings,
+              ...(persistedState.audioSettings || {}),
             },
           };
         }
@@ -346,6 +400,14 @@ export const useProfileStore = create<ProfileStoreState>()(
     }
   )
 );
+
+export const selectIsOnboarded = (state: ProfileStoreState): boolean =>
+  Boolean(
+    state.initialized &&
+      state.onboardingCompleted &&
+      state.profile?.id &&
+      state.profile?.nickname
+  );
 
 // Selectors
 export const selectProfile = () => useProfileStore.getState().profile;

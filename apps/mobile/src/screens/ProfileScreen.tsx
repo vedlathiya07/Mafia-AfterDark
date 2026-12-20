@@ -3,19 +3,21 @@
  * Personal character dossier with statistics and achievements
  */
 
-import React, { useEffect, useRef } from 'react';
-import { View, ScrollView, StyleSheet, StatusBar } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { View, ScrollView, StyleSheet, StatusBar, Modal, Pressable, TouchableOpacity } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
   withTiming,
   withSpring,
   withDelay,
-  Easing,
 } from 'react-native-reanimated';
-import { Box, Text, Button, Icon, Avatar, Card, ScreenContainer } from '../components/primitives';
-import { Theme, AnimationPresets, Easings } from '../theme';
+import { Box, Text, Button, Icon, Avatar, Input, ScreenContainer } from '../components/primitives';
+import { Theme, Easings } from '../theme';
 import { useProfileStore } from '../store/profileStore';
+import { COSMETIC_AVATARS } from './OnboardingScreen';
+import { resetColdSplashForTests } from './SplashScreen';
 import { useNavigation } from '@react-navigation/native';
 import { IconName } from '../components/primitives/Icon';
 
@@ -27,7 +29,13 @@ const getSemanticColor = (key: string): string => {
 
 export function ProfileScreen(): React.ReactElement {
   const navigation = useNavigation();
-  const { profile, stats, updateProfile } = useProfileStore();
+  const insets = useSafeAreaInsets();
+  const { profile, stats, updateNickname, updateAvatar, resetProfile } = useProfileStore();
+  const [showEditModal, setShowEditModal] = useState(false);
+  const [showResetModal, setShowResetModal] = useState(false);
+  const [draftName, setDraftName] = useState(profile?.nickname || '');
+  const [draftAvatar, setDraftAvatar] = useState(profile?.avatar || COSMETIC_AVATARS[0].icon);
+  const [editError, setEditError] = useState('');
 
   const bgOpacity = useSharedValue(0);
   const headerTranslateY = useSharedValue(30);
@@ -70,7 +78,27 @@ export function ProfileScreen(): React.ReactElement {
   }, []);
 
   const handleEditProfile = () => {
-    navigation.navigate('Settings');
+    setDraftName(profile?.nickname || '');
+    setDraftAvatar(profile?.avatar || COSMETIC_AVATARS[0].icon);
+    setEditError('');
+    setShowEditModal(true);
+  };
+
+  const handleSaveProfile = () => {
+    const trimmed = draftName.trim();
+    if (trimmed.length < 2 || trimmed.length > 20) {
+      setEditError('Name must be between 2 and 20 characters');
+      return;
+    }
+    updateNickname(trimmed);
+    updateAvatar(draftAvatar);
+    setShowEditModal(false);
+  };
+
+  const handleConfirmReset = () => {
+    setShowResetModal(false);
+    resetColdSplashForTests();
+    resetProfile();
   };
 
   const getWinRate = () => {
@@ -300,6 +328,13 @@ export function ProfileScreen(): React.ReactElement {
                   icon={<Icon name="clock-outline" size="lg" color="textSecondary" />}
                   onPress={() => navigation.navigate('MatchHistory')}
                 />
+                <Button
+                  variant="ghost"
+                  size="md"
+                  fullWidth
+                  label="Reset Profile"
+                  onPress={() => setShowResetModal(true)}
+                />
               </Box>
             </Box>
           </Animated.View>
@@ -308,6 +343,116 @@ export function ProfileScreen(): React.ReactElement {
           <Box h={Theme.spacing.xxxl} />
         </ScrollView>
       </Animated.View>
+
+      {/* Edit Profile Modal */}
+      <Modal
+        visible={showEditModal}
+        transparent
+        animationType="fade"
+        statusBarTranslucent
+        onRequestClose={() => setShowEditModal(false)}
+      >
+        <View style={{ flex: 1, justifyContent: 'flex-end' }}>
+          <Pressable
+            style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: Theme.semanticColors.overlay }}
+            onPress={() => setShowEditModal(false)}
+          />
+          <View
+            style={{
+              backgroundColor: Theme.semanticColors.surface,
+              borderTopLeftRadius: Theme.borderRadius.xl,
+              borderTopRightRadius: Theme.borderRadius.xl,
+              paddingHorizontal: Theme.spacing.lg,
+              paddingTop: Theme.spacing.lg,
+              paddingBottom: Math.max(insets.bottom, Theme.spacing.lg),
+              gap: Theme.spacing.md,
+            }}
+          >
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+              <Text variant="sectionHeading" color="textPrimary">Edit Identity</Text>
+              <TouchableOpacity onPress={() => setShowEditModal(false)}>
+                <Icon name="close" size={20} color="textSecondary" />
+              </TouchableOpacity>
+            </View>
+            <Input
+              label="Player Name"
+              value={draftName}
+              onChangeText={(t) => {
+                setDraftName(t);
+                if (editError) setEditError('');
+              }}
+              maxLength={20}
+              error={editError || undefined}
+            />
+            <Text variant="labelSmall" color="textSecondary">Avatar</Text>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: Theme.spacing.xs }}>
+              {COSMETIC_AVATARS.map((item) => {
+                const selected = draftAvatar === item.icon;
+                return (
+                  <TouchableOpacity
+                    key={item.id}
+                    onPress={() => setDraftAvatar(item.icon)}
+                    style={{
+                      width: '23.5%',
+                      paddingVertical: Theme.spacing.sm,
+                      borderRadius: Theme.borderRadius.md,
+                      borderWidth: 1,
+                      borderColor: selected ? Theme.semanticColors.brandPrimary : Theme.semanticColors.borderSubtle,
+                      backgroundColor: selected ? Theme.semanticColors.brandPrimary + '1A' : Theme.semanticColors.background,
+                      alignItems: 'center',
+                    }}
+                  >
+                    <Icon name={item.icon} size={18} color={selected ? 'brandPrimary' : 'textSecondary'} />
+                    <Text variant="labelXSmall" numberOfLines={1} color={selected ? 'brandPrimary' : 'textMuted'} style={{ marginTop: 4 }}>
+                      {item.name}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+            <Button variant="primary" size="lg" fullWidth label="Save Changes" onPress={handleSaveProfile} />
+          </View>
+        </View>
+      </Modal>
+
+      {/* Reset Profile Confirmation Modal */}
+      <Modal
+        visible={showResetModal}
+        transparent
+        animationType="fade"
+        statusBarTranslucent
+        onRequestClose={() => setShowResetModal(false)}
+      >
+        <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: Theme.spacing.xl }}>
+          <Pressable
+            style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: Theme.semanticColors.overlay }}
+            onPress={() => setShowResetModal(false)}
+          />
+          <View
+            style={{
+              backgroundColor: Theme.semanticColors.surface,
+              borderRadius: Theme.borderRadius.xl,
+              padding: Theme.spacing.xl,
+              gap: Theme.spacing.md,
+              width: '100%',
+              maxWidth: 340,
+            }}
+          >
+            <Text variant="sectionHeading" color="textPrimary">Reset Profile?</Text>
+            <Text variant="bodySmall" color="textSecondary">
+              This clears your local name, avatar, statistics, and match history, and returns you to first-time onboarding.
+            </Text>
+            <View style={{ flexDirection: 'row', gap: Theme.spacing.sm }}>
+              <View style={{ flex: 1 }}>
+                <Button variant="secondary" size="md" fullWidth label="Cancel" onPress={() => setShowResetModal(false)} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Button variant="destructive" size="md" fullWidth label="Reset" onPress={handleConfirmReset} />
+              </View>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </ScreenContainer>
   );
 }

@@ -15,6 +15,7 @@ import { Text, Input, Button, Icon, ScreenContainer } from '../components/primit
 import { IconName } from '../components/primitives/Icon';
 import { Theme, Easings } from '../theme';
 import { useProfileStore } from '../store/profileStore';
+import { markColdSplashPlayed } from './SplashScreen';
 import { changeAppLanguage } from '../localization';
 import { moderatorService } from '../services/moderatorService';
 import { audioService, SOUND_KEYS } from '../services/audioService';
@@ -94,9 +95,10 @@ export function OnboardingScreen(): React.ReactElement {
     setError('');
     triggerHaptic('impactMedium');
     contentOpacity.value = withTiming(0.85, { duration: 120, easing: Easings.smoothOut });
+    markColdSplashPlayed();
     initializeProfile(finalName, selectedAvatar.icon);
     updateLanguage(language);
-    navigation.navigate('Home');
+    // AppNavigator automatically switches to the main stack once onboardingCompleted persists
   };
 
   const handleSkip = () => {

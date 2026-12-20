@@ -1,10 +1,11 @@
 /**
  * Mafia: After Dark - Splash Screen
- * Short, restrained editorial introduction with zero artificial delay
+ * Short, restrained editorial introduction coordinated with MMKV hydration.
+ * Never replays on background resume and never leaks stale closures.
  */
 
 import React, { useEffect, useRef } from 'react';
-import { View, StatusBar, Pressable, StyleSheet } from 'react-native';
+import { StatusBar, Pressable, StyleSheet } from 'react-native';
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
@@ -15,22 +16,41 @@ import { useNavigation } from '@react-navigation/native';
 import { useTranslation } from 'react-i18next';
 import { Box, Text } from '../components/primitives';
 import { Theme, Easings } from '../theme';
-import { useProfileStore } from '../store/profileStore';
+import { useProfileStore, selectIsOnboarded } from '../store/profileStore';
 import { SessionStorage } from '../storage/MMKVStorage';
 import { socketService } from '../services/socketService';
 
+let hasPlayedColdSplash = false;
+
+export function markColdSplashPlayed(): void {
+  hasPlayedColdSplash = true;
+}
+
+export function getHasPlayedColdSplash(): boolean {
+  return hasPlayedColdSplash;
+}
+
+export function resetColdSplashForTests(): void {
+  hasPlayedColdSplash = false;
+}
+
 export function SplashScreen(): React.ReactElement {
-  const navigation = useNavigation();
+  const navigation = useNavigation<any>();
   const { t } = useTranslation();
-  const { initialized } = useProfileStore();
+  const hasHydrated = useProfileStore(
+    (s) => s._hasHydrated || useProfileStore.persist?.hasHydrated?.()
+  );
+  const reducedMotion = useProfileStore((s) => s.audioSettings?.reducedMotion ?? false);
   const navigatedRef = useRef(false);
 
-  const titleOpacity = useSharedValue(0);
-  const lineWidth = useSharedValue(0);
-  const subtitleOpacity = useSharedValue(0);
+  const titleOpacity = useSharedValue(reducedMotion ? 1 : 0);
+  const titleScale = useSharedValue(reducedMotion ? 1 : 0.94);
+  const lineWidth = useSharedValue(reducedMotion ? 96 : 0);
+  const subtitleOpacity = useSharedValue(reducedMotion ? 1 : 0);
 
   const animatedTitleStyle = useAnimatedStyle(() => ({
     opacity: titleOpacity.value,
+    transform: [{ scale: titleScale.value }],
   }));
 
   const animatedLineStyle = useAnimatedStyle(() => ({
@@ -43,34 +63,57 @@ export function SplashScreen(): React.ReactElement {
 
   const navigateNext = () => {
     if (navigatedRef.current) return;
+    if (!useProfileStore.getState()._hasHydrated && !useProfileStore.persist?.hasHydrated?.()) {
+      return;
+    }
     navigatedRef.current = true;
+    hasPlayedColdSplash = true;
 
-    const session = SessionStorage.getSession();
-    if (initialized && session && SessionStorage.isSessionValid()) {
-      socketService.connect().catch(() => {});
-      navigation.navigate('Home');
+    const state = useProfileStore.getState();
+    const onboarded = selectIsOnboarded(state);
+
+    if (!onboarded) {
+      navigation.replace('Onboarding');
       return;
     }
 
-    if (initialized) {
-      navigation.navigate('Home');
-    } else {
-      navigation.navigate('Onboarding');
+    const session = SessionStorage.getSession();
+    if (session && SessionStorage.isSessionValid()) {
+      socketService.connect().catch(() => {});
     }
+    navigation.replace('Home');
   };
 
   useEffect(() => {
-    titleOpacity.value = withTiming(1, { duration: 420, easing: Easings.smoothOut });
-    lineWidth.value = withDelay(160, withTiming(96, { duration: 450, easing: Easings.cinematic }));
-    subtitleOpacity.value = withDelay(260, withTiming(1, { duration: 400, easing: Easings.smoothOut }));
+    if (hasPlayedColdSplash) {
+      navigateNext();
+      return;
+    }
 
-    const timer = setTimeout(navigateNext, 1100);
+    if (!reducedMotion) {
+      titleOpacity.value = withTiming(1, { duration: 380, easing: Easings.smoothOut });
+      titleScale.value = withTiming(1, { duration: 420, easing: Easings.cinematic });
+      lineWidth.value = withDelay(120, withTiming(96, { duration: 380, easing: Easings.cinematic }));
+      subtitleOpacity.value = withDelay(220, withTiming(1, { duration: 340, easing: Easings.smoothOut }));
+    }
+
+    const delayMs = reducedMotion ? 180 : 750;
+    const timer = setTimeout(() => {
+      if (hasHydrated) {
+        navigateNext();
+      }
+    }, delayMs);
     return () => clearTimeout(timer);
-  }, []);
+  }, [hasHydrated]);
 
   return (
-    <Pressable style={styles.container} onPress={navigateNext} accessibilityRole="button" accessibilityLabel="Skip intro">
-      <StatusBar barStyle="light-content" backgroundColor={Theme.semanticColors.background} translucent />
+    <Pressable
+      style={styles.container}
+      onPress={navigateNext}
+      accessibilityRole="button"
+      accessibilityLabel="Skip intro"
+    >
+      <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
       <Box style={styles.center}>
         <Animated.View style={animatedTitleStyle}>
           <Text variant="brandTitle" style={styles.wordmark}>
@@ -94,12 +137,12 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: Theme.semanticColors.background,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: Theme.spacing.xl,
   },
   center: {
-    flex: 1,
     alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: Theme.spacing.xxl,
   },
   wordmark: {
     color: Theme.semanticColors.textPrimary,
@@ -108,10 +151,13 @@ const styles = StyleSheet.create({
   hairline: {
     height: 1,
     backgroundColor: Theme.semanticColors.brandPrimary,
-    marginVertical: Theme.spacing.lg,
+    marginVertical: Theme.spacing.md,
   },
   tagline: {
-    color: Theme.semanticColors.textTertiary,
+    color: Theme.semanticColors.textSecondary,
     textAlign: 'center',
+    letterSpacing: 1.5,
   },
 });
+
+export default SplashScreen;

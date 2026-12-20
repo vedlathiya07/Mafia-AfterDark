@@ -3,19 +3,19 @@
  * Main navigation container with stack and tab navigators
  */
 
-import React, { useEffect } from 'react';
+import React from 'react';
+import { View } from 'react-native';
 import { NavigationContainer, DarkTheme as NavigationDarkTheme } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useGameStore } from '../store/gameStore';
-import { useProfileStore } from '../store/profileStore';
+import { useProfileStore, selectIsOnboarded } from '../store/profileStore';
 import { Theme } from '../theme';
 import { Icon, Box, Text } from '../components/primitives';
 import { RootStackParamList, GameTabParamList } from './types';
 
 // Screen imports
-import { SplashScreen } from '../screens/SplashScreen';
+import { SplashScreen, getHasPlayedColdSplash } from '../screens/SplashScreen';
 import { OnboardingScreen } from '../screens/OnboardingScreen';
 import { HomeScreen } from '../screens/HomeScreen';
 import { CreateRoomScreen } from '../screens/CreateRoomScreen';
@@ -132,33 +132,52 @@ const linking = {
 };
 
 export function AppNavigator(): React.ReactElement {
-  const { initialized } = useProfileStore();
-  const { currentRoom } = useGameStore();
+  const hasHydrated = useProfileStore(
+    (s) => s._hasHydrated || useProfileStore.persist?.hasHydrated?.()
+  );
+  const isOnboarded = useProfileStore(selectIsOnboarded);
+  const reducedMotion = useProfileStore((s) => s.audioSettings?.reducedMotion ?? false);
+
+  if (!hasHydrated) {
+    return <View style={{ flex: 1, backgroundColor: Theme.semanticColors.background }} />;
+  }
 
   return (
     <NavigationContainer theme={darkTheme} linking={linking}>
       <Stack.Navigator
+        initialRouteName={!isOnboarded ? 'Splash' : getHasPlayedColdSplash() ? 'Home' : 'Splash'}
         screenOptions={{
           headerShown: false,
-          animation: 'fade',
+          animation: reducedMotion ? 'none' : 'slide_from_right',
+          animationDuration: 260,
+          contentStyle: { backgroundColor: Theme.semanticColors.background },
         }}
       >
-        {!initialized ? (
+        {!isOnboarded ? (
           <>
-            <Stack.Screen name="Splash" component={SplashScreen} />
-            <Stack.Screen name="Onboarding" component={OnboardingScreen} />
+            <Stack.Screen name="Splash" component={SplashScreen} options={{ animation: 'fade' }} />
+            <Stack.Screen name="Onboarding" component={OnboardingScreen} options={{ animation: 'fade' }} />
           </>
         ) : (
           <>
-            <Stack.Screen name="Home" component={GameTabNavigator} />
+            <Stack.Screen name="Splash" component={SplashScreen} options={{ animation: 'fade' }} />
+            <Stack.Screen name="Home" component={GameTabNavigator} options={{ animation: 'fade' }} />
             <Stack.Screen name="CreateRoom" component={CreateRoomScreen} />
             <Stack.Screen name="JoinRoom" component={JoinRoomScreen} />
             <Stack.Screen name="Lobby" component={LobbyScreen} />
-            <Stack.Screen name="GameModeSelection" component={GameModeSelectionScreen} />
-            <Stack.Screen name="RoleConfiguration" component={RoleConfigurationScreen} />
-            <Stack.Screen name="RoleReveal" component={RoleRevealScreen} />
-            <Stack.Screen name="Gameplay" component={GameplayScreen} />
-            <Stack.Screen name="Results" component={ResultsScreen} />
+            <Stack.Screen
+              name="GameModeSelection"
+              component={GameModeSelectionScreen}
+              options={{ animation: reducedMotion ? 'none' : 'slide_from_bottom' }}
+            />
+            <Stack.Screen
+              name="RoleConfiguration"
+              component={RoleConfigurationScreen}
+              options={{ animation: reducedMotion ? 'none' : 'slide_from_bottom' }}
+            />
+            <Stack.Screen name="RoleReveal" component={RoleRevealScreen} options={{ animation: 'fade' }} />
+            <Stack.Screen name="Gameplay" component={GameplayScreen} options={{ animation: 'fade' }} />
+            <Stack.Screen name="Results" component={ResultsScreen} options={{ animation: 'fade' }} />
             <Stack.Screen name="Profile" component={ProfileScreen} />
             <Stack.Screen name="Settings" component={SettingsScreen} />
             <Stack.Screen name="RoleLibrary" component={RoleLibraryScreen} />

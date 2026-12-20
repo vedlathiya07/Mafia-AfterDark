@@ -892,6 +892,20 @@ npm test --workspace=apps/server -- --runInBand   # ✅ 31 tests pass
    - Added `packages/game-engine/src/__tests__/roleDistribution.test.ts`; `94` automated tests passing (`51` game-engine, `33` server, `10` mobile), `tsc` & ESLint `0` errors.
    - Built self-contained `apps/mobile/android/app/build/outputs/apk/qa/app-qa.apk`.
 
+### Persistent Onboarding, Motion System & Performance Safeguards (`v1.0.4-qa`)
+1. **Persistent First-Time Onboarding & Hydration (`profileStore.ts`, `AppNavigator.tsx`, `SplashScreen.tsx`)**:
+   - Added `onboardingCompleted`, `_hasHydrated`, `partialize`, `onRehydrateStorage`, and `version: 2` schema migration in `profileStore.ts` (`selectIsOnboarded`).
+   - Coordinated `SplashScreen.tsx` with MMKV hydration, cold-launch-only splash guard (`hasPlayedColdSplash`), and `navigation.replace('Home' | 'Onboarding')` so returning users never see onboarding or splash replays on resume, and onboarding never remains in the back stack.
+   - Added inline **Edit Identity** (name + cosmetic avatar) and **Reset Profile** (with confirmation modal) in `ProfileScreen.tsx`.
+2. **Centralized Motion System & Safeguards (`MotionPrimitives.tsx`, `App.tsx`, `gameSync.ts`)**:
+   - Created `apps/mobile/src/components/motion/MotionPrimitives.tsx` (`MotionTokens`, `AnimatedPress`, `FadeSlideIn`, `SkeletonPulse`, `useReducedMotionPreference`) using UI-thread Reanimated numeric transforms with unmount `cancelAnimation` cleanup.
+   - Configured stack navigation transitions (`slide_from_right`, `slide_from_bottom`, `fade`) in `AppNavigator.tsx` respecting `reducedMotion`.
+   - Synced Android `AccessibilityInfo.isReduceMotionEnabled()` and `reduceMotionChanged` in `App.tsx`.
+   - Added `lastAnnouncedPhaseKey` (`phase:round`) idempotency guard and `moderatorService.clearQueue()` in `gameSync.ts` so duplicate `game:phase-changed` events never replay duplicate SFX or stale TTS narration.
+3. **Verification & QA APK `v1.0.4-qa` (`versionCode=5`)**:
+   - Added `apps/mobile/src/__tests__/onboardingPersistence.test.ts`; `98` automated tests passing (`51` game-engine, `33` server, `14` mobile), `tsc` & ESLint `0` errors.
+   - Built standalone `apps/mobile/android/app/build/outputs/apk/qa/app-qa.apk`.
+
 ---
 
 ## Current Session Focus: Complete Multiplayer Gameplay Implementation ✅ COMPLETE
@@ -1088,3 +1102,17 @@ npm test --workspace=apps/server -- --runInBand   # ✅ 31 tests pass
 4. **Verification & QA APK `v1.0.3-qa` (`versionCode=4`)**:
    - Added `packages/game-engine/src/__tests__/roleDistribution.test.ts`; `94` automated tests passing (`51` game-engine, `33` server, `10` mobile), `tsc` & ESLint `0` errors.
    - Built self-contained `apps/mobile/android/app/build/outputs/apk/qa/app-qa.apk`.
+
+### Persistent Onboarding, Motion System & Performance Safeguards (`v1.0.4-qa`)
+1. **Persistent First-Time Onboarding & Hydration (`profileStore.ts`, `AppNavigator.tsx`, `SplashScreen.tsx`)**:
+   - Added `onboardingCompleted`, `_hasHydrated`, `partialize`, `onRehydrateStorage`, and `version: 2` schema migration in `profileStore.ts` (`selectIsOnboarded`).
+   - Coordinated `SplashScreen.tsx` with MMKV hydration, cold-launch-only splash guard (`hasPlayedColdSplash`), and `navigation.replace('Home' | 'Onboarding')` so returning users never see onboarding or splash replays on resume, and onboarding never remains in the back stack.
+   - Added inline **Edit Identity** (name + cosmetic avatar) and **Reset Profile** (with confirmation modal) in `ProfileScreen.tsx`.
+2. **Centralized Motion System & Safeguards (`MotionPrimitives.tsx`, `App.tsx`, `gameSync.ts`)**:
+   - Created `apps/mobile/src/components/motion/MotionPrimitives.tsx` (`MotionTokens`, `AnimatedPress`, `FadeSlideIn`, `SkeletonPulse`, `useReducedMotionPreference`) using UI-thread Reanimated numeric transforms with unmount `cancelAnimation` cleanup.
+   - Configured stack navigation transitions (`slide_from_right`, `slide_from_bottom`, `fade`) in `AppNavigator.tsx` respecting `reducedMotion`.
+   - Synced Android `AccessibilityInfo.isReduceMotionEnabled()` and `reduceMotionChanged` in `App.tsx`.
+   - Added `lastAnnouncedPhaseKey` (`phase:round`) idempotency guard and `moderatorService.clearQueue()` in `gameSync.ts` so duplicate `game:phase-changed` events never replay duplicate SFX or stale TTS narration.
+3. **Verification & QA APK `v1.0.4-qa` (`versionCode=5`)**:
+   - Added `apps/mobile/src/__tests__/onboardingPersistence.test.ts`; `98` automated tests passing (`51` game-engine, `33` server, `14` mobile), `tsc` & ESLint `0` errors.
+   - Built standalone `apps/mobile/android/app/build/outputs/apk/qa/app-qa.apk`.

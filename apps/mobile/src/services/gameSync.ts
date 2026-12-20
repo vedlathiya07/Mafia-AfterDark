@@ -24,6 +24,7 @@ import { useProfileStore } from '../store/profileStore';
 
 let initialized = false;
 let unsubscribers: Array<() => void> = [];
+let lastAnnouncedPhaseKey: string | null = null;
 
 function dtoToRoom(dto: PublicRoomDTO): Room {
   const players = new Map<string, RoomPlayer>();
@@ -136,11 +137,23 @@ export function initGameSync(): () => void {
       voiceService.leaveVoiceRoom();
     }),
 
-    socketService.on('game:phase-changed', ({ phase, phaseEndsAt }) => {
+    socketService.on('game:phase-changed', ({ phase, round, phaseEndsAt }) => {
       const store = useGameStore.getState();
       store.setPhase(phase as GamePhase);
       store.setPhaseEndsAt(phaseEndsAt);
+      voiceService.enforceMediaPermissions(phase, {
+        alive: store.alive,
+        faction: store.myFaction || undefined,
+      });
+
+      const phaseKey = `${phase}:${round ?? 0}`;
+      if (lastAnnouncedPhaseKey === phaseKey) {
+        return;
+      }
+      lastAnnouncedPhaseKey = phaseKey;
+
       triggerHaptic('impactMedium');
+      moderatorService.clearQueue();
 
       const phaseSfx: Partial<Record<GamePhase, string>> = {
         night: SOUND_KEYS.PHASE_NIGHT,
@@ -153,10 +166,6 @@ export function initGameSync(): () => void {
         audioService.playSfx(sfx).catch(() => {});
       }
       moderatorService.announcePhase(phase).catch(() => {});
-      voiceService.enforceMediaPermissions(phase, {
-        alive: store.alive,
-        faction: store.myFaction || undefined,
-      });
     }),
 
     socketService.on('game:role-reveal', ({ role, faction }) => {
@@ -238,6 +247,7 @@ export function initGameSync(): () => void {
     }),
 
     socketService.on('game:rematch', ({ room }) => {
+      lastAnnouncedPhaseKey = null;
       const store = useGameStore.getState();
       store.resetGame();
       if (room) {
@@ -279,5 +289,6 @@ export function teardownGameSync(): void {
     unsub();
   }
   unsubscribers = [];
+  lastAnnouncedPhaseKey = null;
   initialized = false;
 }
