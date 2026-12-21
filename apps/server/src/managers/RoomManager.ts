@@ -15,6 +15,9 @@ import {
   VoicePermissions,
   Faction,
   RoleId,
+  RoomLobbySummary,
+  computeRoomLobbySummary,
+  validateModePlayerCount,
 } from '@mafia-after-dark/shared';
 import { ServerRoom, CreateRoomOptions, JoinRoomOptions, RoomSummary, PlayerSummary, ConnectedPlayer } from '../types';
 import { generateRoomId, generateRoomCode, generatePlayerId, generateSessionToken, normalizeRoomCode, isValidRoomCode, deepClone } from '../utils';
@@ -139,6 +142,7 @@ export class RoomManager extends EventEmitter<RoomManagerEvents> {
       chatHistory: [],
       phaseDeadline: 0,
       updatedAt: Date.now(),
+      revision: 1,
     };
 
     this.rooms.set(roomId, room);
@@ -228,6 +232,7 @@ export class RoomManager extends EventEmitter<RoomManagerEvents> {
 
     room.players.set(playerId, player);
     room.sessionTokens.set(playerId, sessionToken);
+    room.revision = (room.revision || 1) + 1;
     room.updatedAt = now;
 
     logger.info('Player joined room', { roomId, roomCode: room.code, playerId, nickname: options.nickname });
@@ -251,6 +256,7 @@ export class RoomManager extends EventEmitter<RoomManagerEvents> {
 
     room.players.delete(playerId);
     room.sessionTokens.delete(playerId);
+    room.revision = (room.revision || 1) + 1;
     room.updatedAt = Date.now();
 
     this.emit('room:player-left', roomId, playerId);
@@ -368,9 +374,23 @@ export class RoomManager extends EventEmitter<RoomManagerEvents> {
 
     const updatedPlayer = { ...player, ...updates };
     room.players.set(playerId, updatedPlayer);
+    room.revision = (room.revision || 1) + 1;
     room.updatedAt = Date.now();
 
     return updatedPlayer;
+  }
+
+  /**
+   * Compute canonical authoritative lobby summary for a room
+   */
+  getLobbySummary(room: ServerRoom): RoomLobbySummary {
+    return computeRoomLobbySummary({
+      revision: room.revision || 1,
+      state: room.state,
+      settings: room.settings,
+      participants: Array.from(room.players.values()),
+      spectatorCount: 0,
+    });
   }
 
   /**
@@ -385,10 +405,23 @@ export class RoomManager extends EventEmitter<RoomManagerEvents> {
 
     if (room.state !== 'lobby') return false;
 
+    const nextMode = settings.gameMode ?? room.settings.gameMode;
+    const nextMaxPlayers = settings.maxPlayers ?? room.settings.maxPlayers;
+
+    if (nextMaxPlayers < room.players.size) {
+      return false;
+    }
+
+    const modeCheck = validateModePlayerCount(nextMode, nextMaxPlayers);
+    if (!modeCheck.valid) {
+      return false;
+    }
+
     room.settings = { ...room.settings, ...settings };
+    room.revision = (room.revision || 1) + 1;
     room.updatedAt = Date.now();
 
-    logger.info('Room settings updated', { roomId, settings });
+    logger.info('Room settings updated', { roomId, settings, revision: room.revision });
     return true;
   }
 
@@ -400,6 +433,7 @@ export class RoomManager extends EventEmitter<RoomManagerEvents> {
     if (!room) return false;
 
     room.state = state;
+    room.revision = (room.revision || 1) + 1;
     room.updatedAt = Date.now();
     this.emit('room:state-changed', roomId, state);
     return true;
@@ -467,6 +501,7 @@ export class RoomManager extends EventEmitter<RoomManagerEvents> {
       player.socketId = socketId;
     }
     player.lastPing = Date.now();
+    room.revision = (room.revision || 1) + 1;
     room.updatedAt = Date.now();
 
     return true;

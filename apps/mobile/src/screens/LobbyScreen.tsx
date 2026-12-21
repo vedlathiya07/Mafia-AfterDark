@@ -37,7 +37,7 @@ import { useGameStore } from '../store/gameStore';
 import { socketService } from '../services/socketService';
 import { voiceService } from '../services/voiceService';
 import { audioService, SOUND_KEYS } from '../services/audioService';
-import { RoomPlayer, getModeConfig } from '@mafia-after-dark/shared';
+import { RoomPlayer, getModeConfig, computeRoomLobbySummary } from '@mafia-after-dark/shared';
 import { RootStackParamList } from '../navigation/types';
 
 type RouteParams = RouteProp<RootStackParamList, 'Lobby'>;
@@ -56,6 +56,7 @@ export function LobbyScreen(): React.ReactElement {
     isHost,
     microphoneMuted,
     microphoneConnected,
+    voiceConnectionState,
     speakingPlayers,
     setMicrophoneMuted,
     leaveRoom: leaveGameStore,
@@ -77,11 +78,38 @@ export function LobbyScreen(): React.ReactElement {
 
   const myPlayer = playersList.find((p) => p.id === myPlayerId);
   const modeConfig = getModeConfig(currentRoom?.settings?.gameMode || 'classic');
-  const maxPlayers = currentRoom?.settings?.maxPlayers || modeConfig.maxPlayers;
-  const expectedPlayers = currentRoom?.settings?.playerCount || maxPlayers;
   const distributionMethod =
     currentRoom?.settings?.distributionMethod ||
     (currentRoom?.settings?.gameMode === 'custom' ? 'manual' : 'automatic');
+
+  const summary = useMemo(() => {
+    if (!currentRoom) return null;
+    return computeRoomLobbySummary({
+      revision: currentRoom.revision,
+      state: currentRoom.state,
+      settings: currentRoom.settings,
+      participants: playersList,
+    });
+  }, [currentRoom, playersList]);
+
+  const maxPlayers = summary?.maxPlayers || currentRoom?.settings?.maxPlayers || modeConfig.maxPlayers;
+  const seatedCount = summary?.seatedPlayerCount ?? playersList.length;
+  const connectedCount = summary?.connectedPlayerCount ?? playersList.length;
+  const readyCount = summary?.readyPlayerCount ?? playersList.filter((p) => p.isReady || p.isHost).length;
+  const openSeats = summary?.openSeatCount ?? Math.max(0, maxPlayers - seatedCount);
+  const startBlockerMessage = summary?.startBlockers?.[0] ?? null;
+  const canStart = Boolean(isHost && (summary?.canStart ?? false) && !startingMatch);
+
+  const voiceStatusLabel =
+    voiceConnectionState === 'connected'
+      ? microphoneMuted
+        ? 'Voice muted'
+        : 'Voice connected'
+      : voiceConnectionState === 'permission-required'
+      ? 'Mic permission needed'
+      : voiceConnectionState === 'unavailable'
+      ? 'Voice unavailable'
+      : 'Connecting voice';
 
   useEffect(() => {
     if (currentPhase !== 'lobby' && currentPhase !== 'rematch') {
@@ -108,34 +136,7 @@ export function LobbyScreen(): React.ReactElement {
     };
   }, []);
 
-  const readyCount = playersList.filter((p) => p.isReady || p.isHost).length;
-  const connectedCount = playersList.filter((p) => p.isConnected !== false).length;
-
-  const startBlockerMessage = useMemo(() => {
-    if (connectedCount < modeConfig.minPlayers) {
-      const needed = modeConfig.minPlayers - connectedCount;
-      return `Waiting for ${needed} more ${needed === 1 ? 'player' : 'players'} (minimum ${modeConfig.minPlayers} for ${modeConfig.label})`;
-    }
-    const unready = playersList.filter((p) => !p.isHost && !p.isReady).length;
-    if (unready > 0) {
-      return `Waiting for ${unready} ${unready === 1 ? 'player' : 'players'} to ready up`;
-    }
-    if (distributionMethod === 'manual') {
-      const customTotal = Object.values(currentRoom?.settings?.customRoles || {}).reduce(
-        (sum, n) => sum + (n || 0),
-        0
-      );
-      if (customTotal !== connectedCount) {
-        return `Manual role setup (${customTotal}) must match connected players (${connectedCount})`;
-      }
-    }
-    return null;
-  }, [connectedCount, modeConfig, playersList, distributionMethod, currentRoom?.settings?.customRoles]);
-
-  const canStart = isHost && startBlockerMessage === null && !startingMatch;
-
   const handleLeave = () => {
-    socketService.leaveRoom();
     voiceService.leaveVoiceRoom();
     leaveGameStore();
     navigation.navigate('Home');
@@ -188,7 +189,7 @@ export function LobbyScreen(): React.ReactElement {
   const seatColumns = width < 360 ? 2 : 3;
   const openSeatsPreview = useCompactList
     ? 0
-    : Math.max(0, Math.min(3, maxPlayers - playersList.length));
+    : Math.max(0, Math.min(3, openSeats));
 
   if (!currentRoom) {
     return (
@@ -233,7 +234,7 @@ export function LobbyScreen(): React.ReactElement {
               {currentRoom.name || 'Secret Gathering'}
             </Text>
             <Text variant="labelXSmall" color="textMuted">
-              {connectedCount} / {maxPlayers} seated • {microphoneConnected ? 'Voice ready' : 'Connecting voice'}
+              {seatedCount} / {maxPlayers} seated • {voiceStatusLabel}
             </Text>
           </View>
 
@@ -273,7 +274,9 @@ export function LobbyScreen(): React.ReactElement {
             </Text>
           ) : (
             <Text variant="bodyXSmall" color="brandPrimary" style={{ textAlign: 'center' }}>
-              All players ready ({readyCount}/{connectedCount})
+              {openSeats > 0
+                ? `Ready to start with ${summary?.eligiblePlayerCount ?? connectedCount} players. ${openSeats} ${openSeats === 1 ? 'seat' : 'seats'} available.`
+                : `All ${maxPlayers} seats ready (${readyCount}/${connectedCount}).`}
             </Text>
           )}
 
@@ -428,10 +431,10 @@ export function LobbyScreen(): React.ReactElement {
         >
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
             <Text variant="label" color="textPrimary">
-              {modeConfig.label}
+              {modeConfig.label} • Minimum {summary?.minPlayers ?? modeConfig.minPlayers} players
             </Text>
             <Text variant="bodyXSmall" color="textSecondary" style={{ textTransform: 'capitalize' }}>
-              {distributionMethod} • Target {expectedPlayers} / Max {maxPlayers}
+              {distributionMethod === 'automatic' ? 'Auto roles' : `${distributionMethod} roles`} • {seatedCount} of {maxPlayers} seats
             </Text>
           </View>
           {isHost ? (
@@ -459,7 +462,7 @@ export function LobbyScreen(): React.ReactElement {
         {/* Player Roster */}
         <View style={{ flex: useCompactList ? 1 : undefined }}>
           <Text variant="labelSmall" color="textSecondary" style={{ marginBottom: Theme.spacing.sm }}>
-            Seated Players ({connectedCount})
+            Seated Players ({seatedCount} / {maxPlayers})
           </Text>
 
           {useCompactList ? (
@@ -550,15 +553,39 @@ export function LobbyScreen(): React.ReactElement {
 
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
                       <Icon
-                        name={player.isHost || player.isReady ? 'check-circle' : 'clock-outline'}
+                        name={
+                          player.isConnected === false
+                            ? 'refresh'
+                            : player.isHost || player.isReady
+                            ? 'check-circle'
+                            : 'clock-outline'
+                        }
                         size={13}
-                        color={player.isHost || player.isReady ? 'brandPrimary' : 'textMuted'}
+                        color={
+                          player.isConnected === false
+                            ? 'textMuted'
+                            : player.isHost || player.isReady
+                            ? 'brandPrimary'
+                            : 'textMuted'
+                        }
                       />
                       <Text
                         variant="labelXSmall"
-                        color={player.isHost || player.isReady ? 'brandPrimary' : 'textMuted'}
+                        color={
+                          player.isConnected === false
+                            ? 'textMuted'
+                            : player.isHost || player.isReady
+                            ? 'brandPrimary'
+                            : 'textMuted'
+                        }
                       >
-                        {player.isHost ? 'Host' : player.isReady ? 'Ready' : 'Waiting'}
+                        {player.isConnected === false
+                          ? 'Reconnecting'
+                          : player.isHost
+                          ? 'Host'
+                          : player.isReady
+                          ? 'Ready'
+                          : 'Waiting'}
                       </Text>
                     </View>
                   </Animated.View>

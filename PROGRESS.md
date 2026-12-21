@@ -1116,3 +1116,23 @@ npm test --workspace=apps/server -- --runInBand   # ✅ 31 tests pass
 3. **Verification & QA APK `v1.0.4-qa` (`versionCode=5`)**:
    - Added `apps/mobile/src/__tests__/onboardingPersistence.test.ts`; `98` automated tests passing (`51` game-engine, `33` server, `14` mobile), `tsc` & ESLint `0` errors.
    - Built standalone `apps/mobile/android/app/build/outputs/apk/qa/app-qa.apk`.
+
+### Authoritative Room Sync, Flexible Match Start, Reanimated & Recovery Fixes (`v1.0.6-qa`)
+1. **Reanimated Gameplay Crash Fix (`GameplayScreen.tsx`, `uiFoundation.test.ts`)**:
+   - Fixed root cause of `[Reanimated] Reading from '_value' directly is only possible on the UI runtime`: `apps/mobile/src/screens/GameplayScreen.tsx` imported `Animated` from `'react-native'` instead of `'react-native-reanimated'` while passing `useAnimatedStyle` values (`animatedPhaseStyle`, `animatedRoleCardStyle`) to `<Animated.View>`.
+   - Added regression test in `apps/mobile/src/__tests__/uiFoundation.test.ts` ensuring no file in `apps/mobile/src` imports `Animated` from `'react-native'`.
+2. **Single Authoritative Room State & Flexible Start Validation (`roomSummary.ts`, `RoomManager.ts`, `RoomSocketHandler.ts`, `MatchManager.ts`, `gameStore.ts`, `gameSync.ts`, `LobbyScreen.tsx`)**:
+   - Created `packages/shared/src/roomSummary.ts` (`computeRoomLobbySummary`) as the canonical source of truth for `minPlayers`, `maxPlayers`, `seatedPlayerCount`, `connectedPlayerCount`, `readyPlayerCount`, `eligiblePlayerCount`, `openSeatCount`, `canStart`, and structured `startBlockers`.
+   - Added monotonic `revision` tracking on `Room` / `PublicRoomDTO` across server mutations and `gameStore.setRoom` / `gameSync` `room:updated` handlers to prevent stale snapshots from overwriting newer state.
+   - Updated `MatchManager.initializeMatch` to validate via `roomManager.getLobbySummary(room)` (enforcing `getModeConfig(gameMode).minPlayers`, e.g., Classic 5 players even when `maxPlayers` is 7 or 12, instead of hardcoded minimums or requiring full seats).
+   - Validated capacity reductions in `RoomManager.updateRoomSettings` / `RoomSocketHandler` so `maxPlayers` cannot drop below seated players or mode minimum without silently removing players.
+   - Updated `LobbyScreen.tsx` to render header, seat grid, setup summary, and start footer from `computeRoomLobbySummary`.
+3. **Display Recovery Retry & Voice Status (`App.tsx`, `AppNavigator.tsx`, `voiceService.ts`, `gameSync.ts`)**:
+   - Updated `AppErrorBoundary.handleRetry` in `App.tsx` to preserve `SessionStorage` and room/match state, reconnect `socketService` / `reconnectWithSession`, and increment `recoveryKey` instead of leaving the room or resetting to `Home`.
+   - Updated `AppNavigator.tsx` `resolvedInitialRoute` to restore `Lobby` or `Gameplay` directly when an active room/phase is present.
+   - Updated `voiceService.ts` and `gameSync.ts` to auto-join voice on `room:created` / `room:joined`, initialize media with a 10s timeout, start muted, and report `connected | permission-required | unavailable` without blocking seating or match start.
+4. **Verification & QA APK `v1.0.6-qa` (`versionCode=7`)**:
+   - Added `apps/server/src/__tests__/flexibleRoomSync.test.ts` (real Socket.IO multi-client tests for Classic 5/7 start, 4-player rejection, capacity 7->10 without raising `minPlayers`, capacity-below-seated rejection, duplicate start rejection, and manual role mismatch feedback).
+   - Built `packages/shared`, `packages/game-engine`, `apps/server`; verified `51` `game-engine` tests, `5` `server` test suites (`--runInBand`), `14` `mobile` tests, `tsc` (`0` errors), and ESLint (`0` errors).
+   - Built standalone `apps/mobile/android/app/build/outputs/apk/qa/app-qa.apk` (`23.65 MB`, `24,797,556` bytes, `BUILD SUCCESSFUL`).
+   - Remaining verification: physical-device multi-device QA testing (Classic 5-of-7 start, GameplayScreen without Reanimated error, Display Recovery Retry, and WebRTC voice status).

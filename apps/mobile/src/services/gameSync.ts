@@ -39,6 +39,8 @@ function dtoToRoom(dto: PublicRoomDTO): Room {
     settings: dto.settings,
     players,
     state: dto.state,
+    revision: dto.revision,
+    summary: dto.summary,
     createdAt: dto.createdAt,
   };
 }
@@ -91,6 +93,9 @@ export function initGameSync(): () => void {
       store.setRoom(dtoToRoom(room));
       store.setPhase('lobby');
       triggerHaptic('notificationSuccess');
+      if (useProfileStore.getState().autoJoinVoice !== false) {
+        voiceService.joinVoiceRoom(room.id).catch(() => {});
+      }
     }),
 
     socketService.on('room:joined', ({ room, player }) => {
@@ -98,10 +103,22 @@ export function initGameSync(): () => void {
       store.setMyPlayerId(player.id);
       store.setRoom(dtoToRoom(room));
       triggerHaptic('impactLight');
+      if (useProfileStore.getState().autoJoinVoice !== false) {
+        voiceService.joinVoiceRoom(room.id).catch(() => {});
+      }
     }),
 
     socketService.on('room:updated', ({ room }) => {
       const store = useGameStore.getState();
+      if (
+        store.currentRoom &&
+        store.currentRoom.id === room.id &&
+        store.currentRoom.revision !== undefined &&
+        room.revision !== undefined &&
+        room.revision < store.currentRoom.revision
+      ) {
+        return;
+      }
       if (room.players && Array.isArray(room.players)) {
         store.setRoom(dtoToRoom(room as PublicRoomDTO));
       } else if (store.currentRoom && room) {

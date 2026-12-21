@@ -8,6 +8,14 @@ import { subscribeWithSelector } from 'zustand/middleware';
 import { GameState, GamePhase, GamePlayer, Room, RoomSettings, RoleId, Faction, NightAction, Vote, GameEvent, PersonalVictory, ChatMessage, ChatChannel } from '@mafia-after-dark/shared';
 import { socketService } from '../services/socketService';
 
+export type VoiceConnectionStatus =
+  | 'idle'
+  | 'connecting'
+  | 'connected'
+  | 'reconnecting'
+  | 'permission-required'
+  | 'unavailable';
+
 export interface GameStoreState {
   // Room state
   currentRoom: Room | null;
@@ -51,6 +59,7 @@ export interface GameStoreState {
   // Communication
   microphoneMuted: boolean;
   microphoneConnected: boolean;
+  voiceConnectionState: VoiceConnectionStatus;
   speakingPlayers: Set<string>;
   chatMessages: Map<string, ChatMessage[]>;
   activeChannel: ChatChannel;
@@ -101,6 +110,7 @@ export interface GameStoreState {
 
   setMicrophoneMuted: (muted: boolean) => void;
   setMicrophoneConnected: (connected: boolean) => void;
+  setVoiceConnectionState: (state: VoiceConnectionStatus) => void;
   setSpeaking: (playerId: string, speaking: boolean) => void;
 
   addChatMessage: (channel: string, message: ChatMessage) => void;
@@ -137,6 +147,7 @@ const initialState = {
   tiedCandidates: [],
   microphoneMuted: true,
   microphoneConnected: false,
+  voiceConnectionState: 'idle' as VoiceConnectionStatus,
   speakingPlayers: new Set<string>(),
   chatMessages: new Map<string, ChatMessage[]>(),
   activeChannel: 'public' as ChatChannel,
@@ -154,7 +165,23 @@ export const useGameStore = create<GameStoreState>()(
     ...initialState,
 
     // Room actions
-    setRoom: (room) => set({ currentRoom: room, roomCode: room.code, isHost: room.hostId === get().myPlayerId }),
+    setRoom: (room) =>
+      set((state) => {
+        if (
+          state.currentRoom &&
+          state.currentRoom.id === room.id &&
+          state.currentRoom.revision !== undefined &&
+          room.revision !== undefined &&
+          room.revision < state.currentRoom.revision
+        ) {
+          return state;
+        }
+        return {
+          currentRoom: room,
+          roomCode: room.code,
+          isHost: room.hostId === state.myPlayerId,
+        };
+      }),
     setRoomCode: (code) => set({ roomCode: code }),
     setHost: (isHost) => set({ isHost }),
     setMyPlayerId: (id) => set({ myPlayerId: id }),
@@ -265,6 +292,11 @@ export const useGameStore = create<GameStoreState>()(
     // Communication actions
     setMicrophoneMuted: (muted) => set({ microphoneMuted: muted }),
     setMicrophoneConnected: (connected) => set({ microphoneConnected: connected }),
+    setVoiceConnectionState: (voiceConnectionState) =>
+      set({
+        voiceConnectionState,
+        microphoneConnected: voiceConnectionState === 'connected',
+      }),
     setSpeaking: (playerId, speaking) => set((state) => {
       const newSpeaking = new Set(state.speakingPlayers);
       if (speaking) newSpeaking.add(playerId);

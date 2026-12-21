@@ -90,6 +90,21 @@ export interface VoicePermissions {
   results: 'public';
 }
 
+export interface RoomLobbySummary {
+  revision: number;
+  minPlayers: number;
+  maxPlayers: number;
+  targetPlayers: number;
+  seatedPlayerCount: number;
+  connectedPlayerCount: number;
+  readyPlayerCount: number;
+  eligiblePlayerCount: number;
+  spectatorCount: number;
+  openSeatCount: number;
+  canStart: boolean;
+  startBlockers: string[];
+}
+
 export interface Room {
   id: string;
   code: string;
@@ -101,6 +116,8 @@ export interface Room {
   createdAt: number;
   startedAt?: number;
   endedAt?: number;
+  revision?: number;
+  summary?: RoomLobbySummary;
 }
 
 export type RoomState = 'lobby' | 'role-assignment' | 'role-reveal' | 'playing' | 'ended';
@@ -319,6 +336,8 @@ export interface PublicRoomDTO {
   createdAt: number;
   startedAt?: number;
   endedAt?: number;
+  revision?: number;
+  summary?: RoomLobbySummary;
 }
 
 /**

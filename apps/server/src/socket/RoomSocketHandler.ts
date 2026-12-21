@@ -116,6 +116,8 @@ function toPublicRoomDTO(room: ServerRoom): PublicRoomDTO {
     createdAt: room.createdAt,
     startedAt: room.startedAt,
     endedAt: room.endedAt,
+    revision: room.revision || 1,
+    summary: roomManager.getLobbySummary(room),
   };
 }
 
@@ -626,10 +628,26 @@ export function initializeRoomSocketHandlers(io: SocketIOServer): void {
         return;
       }
 
-      // Validate settings
+      // Validate settings against current room capacity and mode rules
       const settingsValidation = validateRoomSettings(settings);
       if (!settingsValidation.valid) {
         sendError(socket, 'INVALID_SETTINGS', settingsValidation.error!);
+        return;
+      }
+
+      const nextMaxPlayers = settings.maxPlayers ?? room.settings.maxPlayers;
+      const nextMode = settings.gameMode ?? room.settings.gameMode;
+      if (nextMaxPlayers < room.players.size) {
+        sendError(
+          socket,
+          'INVALID_SETTINGS',
+          `Cannot reduce capacity below ${room.players.size} seated players`
+        );
+        return;
+      }
+      const modeValidation = validateModePlayerCount(nextMode, nextMaxPlayers);
+      if (!modeValidation.valid) {
+        sendError(socket, 'INVALID_SETTINGS', modeValidation.error || 'Invalid capacity for selected mode');
         return;
       }
 

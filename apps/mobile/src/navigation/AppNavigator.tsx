@@ -10,6 +10,7 @@ import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useProfileStore, selectIsOnboarded } from '../store/profileStore';
+import { useGameStore } from '../store/gameStore';
 import { Theme } from '../theme';
 import { Icon, Box, Text } from '../components/primitives';
 import { RootStackParamList, GameTabParamList } from './types';
@@ -138,6 +139,8 @@ export function AppNavigator(): React.ReactElement {
   );
   const isOnboarded = useProfileStore(selectIsOnboarded);
   const reducedMotion = useProfileStore((s) => s.audioSettings?.reducedMotion ?? false);
+  const activeRoom = useGameStore((s) => s.currentRoom);
+  const activePhase = useGameStore((s) => s.currentPhase);
 
   React.useEffect(() => {
     if (storeHydrated || useProfileStore.persist?.hasHydrated?.()) {
@@ -158,10 +161,20 @@ export function AppNavigator(): React.ReactElement {
     return <View style={{ flex: 1, backgroundColor: Theme.semanticColors.background }} />;
   }
 
+  const resolvedInitialRoute: keyof RootStackParamList = !isOnboarded
+    ? 'Splash'
+    : activeRoom && activePhase !== 'lobby'
+    ? 'Gameplay'
+    : activeRoom
+    ? 'Lobby'
+    : getHasPlayedColdSplash()
+    ? 'Home'
+    : 'Splash';
+
   return (
     <NavigationContainer theme={darkTheme} linking={linking}>
       <Stack.Navigator
-        initialRouteName={!isOnboarded ? 'Splash' : getHasPlayedColdSplash() ? 'Home' : 'Splash'}
+        initialRouteName={resolvedInitialRoute}
         screenOptions={{
           headerShown: false,
           animation: reducedMotion ? 'none' : 'slide_from_right',
@@ -179,7 +192,11 @@ export function AppNavigator(): React.ReactElement {
             <Stack.Screen name="Home" component={GameTabNavigator} options={{ animation: 'fade' }} />
             <Stack.Screen name="CreateRoom" component={CreateRoomScreen} />
             <Stack.Screen name="JoinRoom" component={JoinRoomScreen} />
-            <Stack.Screen name="Lobby" component={LobbyScreen} />
+            <Stack.Screen
+              name="Lobby"
+              component={LobbyScreen}
+              initialParams={activeRoom ? { roomCode: activeRoom.code } : undefined}
+            />
             <Stack.Screen
               name="GameModeSelection"
               component={GameModeSelectionScreen}

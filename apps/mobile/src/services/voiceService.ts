@@ -333,15 +333,50 @@ class VoiceService extends EventEmitter {
   // ============================================
 
   async joinVoiceRoom(roomId: string): Promise<void> {
+    const { useGameStore } = require('../store/gameStore');
+    const store = useGameStore.getState();
+
     this.roomId = roomId;
-    this.connected = true;
-    socketService.joinVoice(roomId);
-    this.emit('room:joined', { roomId });
+    store.setVoiceConnectionState('connecting');
+
+    try {
+      if (!this.localStream) {
+        const initPromise = this.initialize();
+        const timeoutPromise = new Promise<never>((_, reject) =>
+          setTimeout(() => reject(new Error('Voice initialization timed out')), 10000)
+        );
+        await Promise.race([initPromise, timeoutPromise]);
+      }
+
+      // Start initially muted per product rules
+      this.setMuted(true);
+      this.connected = true;
+      socketService.joinVoice(roomId);
+      store.setVoiceConnectionState('connected');
+      this.emit('room:joined', { roomId });
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : String(error);
+      this.connected = false;
+      if (/permission/i.test(msg)) {
+        store.setVoiceConnectionState('permission-required');
+      } else {
+        store.setVoiceConnectionState('unavailable');
+      }
+      // Still join signaling room so player can hear peers if permitted
+      socketService.joinVoice(roomId);
+    }
   }
 
   leaveVoiceRoom(): void {
     this.connected = false;
     this.roomId = null;
+
+    try {
+      const { useGameStore } = require('../store/gameStore');
+      useGameStore.getState().setVoiceConnectionState('idle');
+    } catch {
+      // Ignore in isolated unit tests
+    }
 
     // Stop speaking detection
     if (this.speakingDetectionInterval) {

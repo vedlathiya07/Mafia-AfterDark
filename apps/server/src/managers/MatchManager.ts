@@ -117,17 +117,14 @@ export class MatchManager extends EventEmitter<MatchManagerEvents> {
       return { success: false, error: 'Match already initialized for this room' };
     }
 
-    // Player count validation
+    // Authoritative lobby summary check (connected count, mode min/max, readiness, distribution)
+    const lobbySummary = roomManager.getLobbySummary(room);
+    if (!lobbySummary.canStart) {
+      return { success: false, error: lobbySummary.startBlockers[0] || 'Room is not ready to start' };
+    }
+
     const connectedPlayers = Array.from(room.players.values()).filter(p => p.isConnected);
     const playerCount = connectedPlayers.length;
-
-    if (playerCount < config.minPlayersPerRoom) {
-      return { success: false, error: `Minimum ${config.minPlayersPerRoom} players required` };
-    }
-
-    if (playerCount > room.settings.maxPlayers) {
-      return { success: false, error: 'Too many players for room settings' };
-    }
 
     // Role configuration validation
     const roleValidation = this.validateRoleConfiguration(room.settings, playerCount);
@@ -236,15 +233,8 @@ export class MatchManager extends EventEmitter<MatchManagerEvents> {
   }
 
   private getMinimumPlayersForMode(gameMode: GameMode): number {
-    const minimums: Record<GameMode, number> = {
-      classic: 5,
-      quick: 4,
-      mystery: 5,
-      advanced: 6,
-      chaos: 6,
-      custom: 4,
-    };
-    return minimums[gameMode] || 4;
+    const { getModeConfig } = require('@mafia-after-dark/shared');
+    return getModeConfig(gameMode).minPlayers;
   }
 
   /**

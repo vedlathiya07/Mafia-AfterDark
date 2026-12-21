@@ -4,10 +4,10 @@
  */
 
 import React, { useEffect, useRef, useState, useCallback } from 'react';
-import { View, FlatList, Keyboard, ScrollView, Animated, StyleSheet, TouchableOpacity } from 'react-native';
+import { View, FlatList, Keyboard, ScrollView, StyleSheet, TouchableOpacity } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { NoirScene, AtmosphericVfx } from '../artwork';
-import {
+import Animated, {
   useSharedValue,
   useAnimatedStyle,
   withTiming,

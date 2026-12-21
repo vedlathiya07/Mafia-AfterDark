@@ -7,20 +7,44 @@ import { Theme } from './theme';
 import { initLocalization } from './localization';
 import { initGameSync, teardownGameSync } from './services/gameSync';
 import { audioService, SOUND_KEYS } from './services/audioService';
+import { socketService } from './services/socketService';
+import { SessionStorage } from './storage/MMKVStorage';
 import { useProfileStore } from './store/profileStore';
 
 class AppErrorBoundary extends React.Component<
   { children: React.ReactNode },
-  { hasError: boolean; errorMessage: string }
+  { hasError: boolean; recoveryKey: number; recovering: boolean }
 > {
   constructor(props: { children: React.ReactNode }) {
     super(props);
-    this.state = { hasError: false, errorMessage: '' };
+    this.state = { hasError: false, recoveryKey: 0, recovering: false };
   }
 
   static getDerivedStateFromError(error: Error) {
-    return { hasError: true, errorMessage: error?.message || 'Unexpected render error' };
+    if (__DEV__) {
+      console.error('[AppErrorBoundary] Display error caught:', error);
+    }
+    return { hasError: true };
   }
+
+  handleRetry = async () => {
+    this.setState({ recovering: true });
+    try {
+      const session = SessionStorage.getSession();
+      if (session && SessionStorage.isSessionValid()) {
+        await socketService.connect().catch(() => {});
+        if (socketService.isConnected()) {
+          socketService.reconnectWithSession(session.sessionToken);
+        }
+      }
+    } finally {
+      this.setState((prev) => ({
+        hasError: false,
+        recovering: false,
+        recoveryKey: prev.recoveryKey + 1,
+      }));
+    }
+  };
 
   render() {
     if (this.state.hasError) {
@@ -35,26 +59,30 @@ class AppErrorBoundary extends React.Component<
           }}
         >
           <RNText style={{ color: '#E8E2D7', fontSize: 20, fontWeight: '600', marginBottom: 8 }}>
-            Display Recovery
+            Display Interrupted
           </RNText>
-          <RNText style={{ color: '#99989D', fontSize: 13, textAlign: 'center', marginBottom: 20 }}>
-            {this.state.errorMessage}
+          <RNText style={{ color: '#99989D', fontSize: 14, textAlign: 'center', marginBottom: 20 }}>
+            Your match session is still active. Tap Retry to restore the current screen.
           </RNText>
           <TouchableOpacity
-            onPress={() => this.setState({ hasError: false, errorMessage: '' })}
+            disabled={this.state.recovering}
+            onPress={this.handleRetry}
             style={{
               backgroundColor: '#C4A36A',
-              paddingHorizontal: 20,
+              paddingHorizontal: 24,
               paddingVertical: 12,
               borderRadius: 8,
+              opacity: this.state.recovering ? 0.6 : 1,
             }}
           >
-            <RNText style={{ color: '#0D0E11', fontWeight: '600' }}>Retry</RNText>
+            <RNText style={{ color: '#0D0E11', fontWeight: '600' }}>
+              {this.state.recovering ? 'Restoring...' : 'Retry'}
+            </RNText>
           </TouchableOpacity>
         </View>
       );
     }
-    return this.props.children;
+    return <React.Fragment key={this.state.recoveryKey}>{this.props.children}</React.Fragment>;
   }
 }
 

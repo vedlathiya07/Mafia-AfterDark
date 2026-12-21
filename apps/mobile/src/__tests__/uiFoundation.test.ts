@@ -99,6 +99,17 @@ describe('Transform & Animation Safety', () => {
       expect(content).not.toMatch(percentTranslate);
     }
   });
+
+  it('never imports Animated from react-native alongside Reanimated animated styles', () => {
+    const srcDir = path.resolve(__dirname, '..');
+    const files = getAllSourceFiles(srcDir);
+    const rnAnimatedImport = /import\s*\{[^}]*\bAnimated\b[^}]*\}\s*from\s*['"]react-native['"]/;
+
+    for (const file of files) {
+      const content = fs.readFileSync(file, 'utf8');
+      expect(content).not.toMatch(rnAnimatedImport);
+    }
+  });
 });
 
 describe('Icon Registry Completeness', () => {
