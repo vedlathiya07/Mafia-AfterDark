@@ -15,25 +15,47 @@ import { Theme } from '../theme';
 import { Icon, Box, Text } from '../components/primitives';
 import { RootStackParamList, GameTabParamList } from './types';
 
-// Screen imports
+// Essential startup screens loaded synchronously
 import { SplashScreen, getHasPlayedColdSplash } from '../screens/SplashScreen';
 import { OnboardingScreen } from '../screens/OnboardingScreen';
 import { HomeScreen } from '../screens/HomeScreen';
-import { CreateRoomScreen } from '../screens/CreateRoomScreen';
-import { JoinRoomScreen } from '../screens/JoinRoomScreen';
-import { LobbyScreen } from '../screens/LobbyScreen';
-import { GameModeSelectionScreen } from '../screens/GameModeSelectionScreen';
-import { RoleConfigurationScreen } from '../screens/RoleConfigurationScreen';
-import { RoleRevealScreen } from '../screens/RoleRevealScreen';
-import { GameplayScreen } from '../screens/GameplayScreen';
-import { ResultsScreen } from '../screens/ResultsScreen';
 import { ProfileScreen } from '../screens/ProfileScreen';
 import { SettingsScreen } from '../screens/SettingsScreen';
 import { RoleLibraryScreen } from '../screens/RoleLibraryScreen';
-import { AchievementsScreen } from '../screens/AchievementsScreen';
-import { MatchHistoryScreen } from '../screens/MatchHistoryScreen';
-import { HowToPlayScreen } from '../screens/HowToPlayScreen';
-import { IconDiagnosticScreen } from '../screens/IconDiagnosticScreen';
+
+// Non-initial screens loaded lazily on demand to keep cold startup fast
+function lazyScreen<T extends React.ComponentType<any>>(
+  loader: () => { default?: T } & Record<string, any>,
+  exportName: string
+): React.ComponentType<any> {
+  const LazyComp = React.lazy(() => {
+    const mod = loader();
+    const Comp = mod[exportName] || mod.default;
+    return Promise.resolve({ default: Comp as T });
+  });
+  return function LazyRouteWrapper(props: any) {
+    return (
+      <React.Suspense
+        fallback={<View style={{ flex: 1, backgroundColor: Theme.semanticColors.background }} />}
+      >
+        <LazyComp {...props} />
+      </React.Suspense>
+    );
+  };
+}
+
+const CreateRoomScreen = lazyScreen(() => require('../screens/CreateRoomScreen'), 'CreateRoomScreen');
+const JoinRoomScreen = lazyScreen(() => require('../screens/JoinRoomScreen'), 'JoinRoomScreen');
+const LobbyScreen = lazyScreen(() => require('../screens/LobbyScreen'), 'LobbyScreen');
+const GameModeSelectionScreen = lazyScreen(() => require('../screens/GameModeSelectionScreen'), 'GameModeSelectionScreen');
+const RoleConfigurationScreen = lazyScreen(() => require('../screens/RoleConfigurationScreen'), 'RoleConfigurationScreen');
+const RoleRevealScreen = lazyScreen(() => require('../screens/RoleRevealScreen'), 'RoleRevealScreen');
+const GameplayScreen = lazyScreen(() => require('../screens/GameplayScreen'), 'GameplayScreen');
+const ResultsScreen = lazyScreen(() => require('../screens/ResultsScreen'), 'ResultsScreen');
+const AchievementsScreen = lazyScreen(() => require('../screens/AchievementsScreen'), 'AchievementsScreen');
+const MatchHistoryScreen = lazyScreen(() => require('../screens/MatchHistoryScreen'), 'MatchHistoryScreen');
+const HowToPlayScreen = lazyScreen(() => require('../screens/HowToPlayScreen'), 'HowToPlayScreen');
+const IconDiagnosticScreen = lazyScreen(() => require('../screens/IconDiagnosticScreen'), 'IconDiagnosticScreen');
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 const Tab = createBottomTabNavigator<GameTabParamList>();

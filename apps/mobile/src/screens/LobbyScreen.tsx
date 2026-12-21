@@ -171,10 +171,8 @@ export function LobbyScreen(): React.ReactElement {
   };
 
   const handleMicToggle = () => {
-    const nextMuted = !microphoneMuted;
-    setMicrophoneMuted(nextMuted);
-    voiceService.setMuted(nextMuted);
-    audioService.playSfx(SOUND_KEYS.TOGGLE).catch(() => {});
+    const { handleContextualMicToggle } = require('../services/micToggleHelper');
+    handleContextualMicToggle(setMicrophoneMuted).catch(() => {});
   };
 
   const handleStartMatch = () => {

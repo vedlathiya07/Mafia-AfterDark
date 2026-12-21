@@ -36,10 +36,11 @@ class MainActivity : ReactActivity() {
         insetsController.isAppearanceLightStatusBars = false
         insetsController.isAppearanceLightNavigationBars = false
 
-        // Set up audio mode for voice chat
-        setVolumeControlStream(AudioManager.STREAM_VOICE_CALL)
+        // Use standard media stream by default; voice communication mode is activated only during active voice rooms
+        setVolumeControlStream(AudioManager.STREAM_MUSIC)
 
-        super.onCreate(savedInstanceState)
+        // Pass null so Android FragmentManager never attempts to restore react-native-screens fragments
+        super.onCreate(null)
     }
 
     override fun getMainComponentName(): String = "MafiaAfterDark"
@@ -78,14 +79,11 @@ class MainActivity : ReactActivity() {
 
     override fun onResume() {
         super.onResume()
-        // Re-request audio focus on resume
-        requestAudioFocus()
+        // Do not hijack STREAM_VOICE_CALL on general app resume; AudioModule and WebRTC manage focus when active
     }
 
     override fun onPause() {
         super.onPause()
-        // Abandon audio focus on pause
-        abandonAudioFocus()
     }
 
     override fun onDestroy() {
@@ -93,26 +91,10 @@ class MainActivity : ReactActivity() {
         abandonAudioFocus()
     }
 
-    private fun requestAudioFocus() {
-        val audioManager = getSystemService(AUDIO_SERVICE) as AudioManager
-        audioManager.requestAudioFocus(
-            object : AudioManager.OnAudioFocusChangeListener {
-                override fun onAudioFocusChange(focusChange: Int) {
-                    // Handle audio focus changes
-                }
-            },
-            AudioManager.STREAM_VOICE_CALL,
-            AudioManager.AUDIOFOCUS_GAIN_TRANSIENT
-        )
-    }
-
     private fun abandonAudioFocus() {
         val audioManager = getSystemService(AUDIO_SERVICE) as AudioManager
-        audioManager.abandonAudioFocus(
-            object : AudioManager.OnAudioFocusChangeListener {
-                override fun onAudioFocusChange(focusChange: Int) {}
-            }
-        )
+        @Suppress("DEPRECATION")
+        audioManager.abandonAudioFocus(null)
     }
 
     // Permission handling for microphone

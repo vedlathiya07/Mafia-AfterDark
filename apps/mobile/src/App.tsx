@@ -1,15 +1,17 @@
 import React, { useEffect } from 'react';
-import { AccessibilityInfo, AppState, StatusBar, View, Text as RNText, TouchableOpacity } from 'react-native';
+import { AccessibilityInfo, AppState, InteractionManager, StatusBar, View, Text as RNText, TouchableOpacity } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AppNavigator } from './navigation/AppNavigator';
 import { Theme } from './theme';
 import { initLocalization } from './localization';
-import { initGameSync, teardownGameSync } from './services/gameSync';
 import { audioService, SOUND_KEYS } from './services/audioService';
 import { socketService } from './services/socketService';
 import { SessionStorage } from './storage/MMKVStorage';
 import { useProfileStore } from './store/profileStore';
+import { markStartup } from './services/startupMetrics';
+
+markStartup('app_module_eval');
 
 class AppErrorBoundary extends React.Component<
   { children: React.ReactNode },
@@ -94,8 +96,18 @@ export function App(): React.ReactElement {
   }, [language]);
 
   useEffect(() => {
-    initGameSync();
-    audioService.playMusic(SOUND_KEYS.MUSIC_LOBBY).catch(() => {});
+    markStartup('root_mounted');
+    let cancelled = false;
+    let gameSyncLoaded = false;
+
+    const interactionTask = InteractionManager.runAfterInteractions(() => {
+      if (cancelled) return;
+      const { initGameSync } = require('./services/gameSync');
+      initGameSync();
+      gameSyncLoaded = true;
+      markStartup('background_services_ready');
+      audioService.playMusic(SOUND_KEYS.MUSIC_LOBBY).catch(() => {});
+    });
 
     // Sync device accessibility reduced-motion preference
     AccessibilityInfo.isReduceMotionEnabled()
@@ -116,16 +128,31 @@ export function App(): React.ReactElement {
     const sub = AppState.addEventListener('change', (state) => {
       if (state === 'active') {
         audioService.resumeMusic();
+        // Recheck mic permission when returning from Android Settings
+        const { useGameStore } = require('./store/gameStore');
+        if (useGameStore.getState().voiceConnectionState === 'permission-required') {
+          const { permissionService } = require('./services/permissionService');
+          permissionService.checkMicrophonePermission().then((status: string) => {
+            if (status === 'granted') {
+              useGameStore.getState().setVoiceConnectionState('connected');
+            }
+          }).catch(() => {});
+        }
       } else if (state === 'background' || state === 'inactive') {
         audioService.pauseMusic();
       }
     });
 
     return () => {
+      cancelled = true;
+      interactionTask.cancel();
       reduceMotionSub.remove();
       sub.remove();
       audioService.cleanup();
-      teardownGameSync();
+      if (gameSyncLoaded) {
+        const { teardownGameSync } = require('./services/gameSync');
+        teardownGameSync();
+      }
     };
   }, []);
 

@@ -1136,3 +1136,27 @@ npm test --workspace=apps/server -- --runInBand   # ✅ 31 tests pass
    - Built `packages/shared`, `packages/game-engine`, `apps/server`; verified `51` `game-engine` tests, `5` `server` test suites (`--runInBand`), `14` `mobile` tests, `tsc` (`0` errors), and ESLint (`0` errors).
    - Built standalone `apps/mobile/android/app/build/outputs/apk/qa/app-qa.apk` (`23.65 MB`, `24,797,556` bytes, `BUILD SUCCESSFUL`).
    - Remaining verification: physical-device multi-device QA testing (Classic 5-of-7 start, GameplayScreen without Reanimated error, Display Recovery Retry, and WebRTC voice status).
+
+### Production Stabilization, Contextual Permissions, WebRTC Signaling, Startup Speed & Audio Upgrade (`v1.0.7-qa`)
+1. **Native Launch Crash & Lifecycle (`MainActivity.kt`)**:
+   - Fixed `ScreenStackFragment: Screen fragments should never be restored` by passing `super.onCreate(null)` in `MainActivity.onCreate`.
+   - Stopped unconditionally forcing `STREAM_VOICE_CALL` / transient audio focus on `onCreate` and `onResume`; audio routing now switches to `MODE_IN_COMMUNICATION` only while inside an active voice room via `AudioModule.setVoiceCommunicationMode`.
+2. **Startup Performance (`App.tsx`, `AppNavigator.tsx`, `SplashScreen.tsx`, `startupMetrics.ts`)**:
+   - Added dev-only `startupMetrics.ts` instrumentation.
+   - Deferred `initGameSync()` (WebRTC `registerGlobals()`, socket listeners) and `audioService.playMusic()` via `InteractionManager.runAfterInteractions` so they never block first-screen rendering.
+   - Lazy-loaded 12 non-startup screens in `AppNavigator.tsx` (`React.lazy` + `Suspense`) and reduced `SplashScreen.tsx` delay (`320ms` / `100ms` reduced motion).
+3. **Contextual Permissions & Real WebRTC Voice (`permissionService.ts`, `voiceService.ts`, `VoiceSocketHandler.ts`, `micToggleHelper.ts`)**:
+   - Created centralized `permissionService.ts` (`react-native-permissions` + `PermissionsAndroid` fallback) that requests microphone access only when unmuting and camera access only when scanning QR codes.
+   - Fixed critical WebRTC signaling field mismatch (`targetId` on client vs `toId` on server `VoiceSocketHandler.ts` — offers, answers, and ICE candidates were previously dropped) and allowed room-member SDP/ICE relay across phases.
+   - Updated `voiceService.ts` to join voice in receive-only mode without prompting on room entry, attach/renegotiate local audio tracks when unmuting after permission grant, prevent duplicate peer connections, release mic tracks on leave, and recheck permissions on `AppState` resume.
+   - Wired `handleContextualMicToggle` in `LobbyScreen.tsx` and `GameplayScreen.tsx` with an **Open Settings** action when permanently blocked.
+4. **Noir Audio & Seamless Looping (`res/raw/*.wav`, `AudioModule.kt`)**:
+   - Replaced 3-second WAV loops with 24-second seamless crossfade-wrapped noir compositions (`music_home.wav`, `ambience_night.wav`) and warm SoundPool SFX (`sfx_*.wav`).
+   - Configured `USAGE_MEDIA` / `CONTENT_TYPE_MUSIC` on `AudioModule.kt` `MediaPlayer` with native `isLooping`.
+5. **Anti-Pill Audit & Gameplay Clarity (`RoleCard.tsx`, `GameplayScreen.tsx`, `uiFoundation.test.ts`)**:
+   - Removed pill-shaped `borderRadius.round` from `RoleCard.tsx` faction badge and added an automated anti-pill + `super.onCreate(null)` + `toId` signaling regression suite in `uiFoundation.test.ts`.
+   - Added a compact Role & Phase Objective strip in `GameplayScreen.tsx` showing the player's role, faction accent, and current phase objective (tappable for full role dossier).
+6. **Verification & QA APK `v1.0.7-qa` (`versionCode=8`)**:
+   - `104` automated tests passing (`51` game-engine, `35` server across 5 suites, `18` mobile across 3 suites), `tsc` (`0` errors), ESLint (`0` errors).
+   - Built standalone `apps/mobile/android/app/build/outputs/apk/qa/app-qa.apk` (`25.78 MB`, `27,034,352` bytes, `BUILD SUCCESSFUL`).
+   - Remaining physical-device verification: cold startup timing, mic permission prompt on first unmute, live multi-device WebRTC voice audio, seamless 24s music loop quality, and activity recreation stability.

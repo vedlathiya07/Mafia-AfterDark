@@ -150,6 +150,12 @@ class AudioModule(private val reactContext: ReactApplicationContext) :
                 promise.resolve(false)
                 return
             }
+            player.setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_MEDIA)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                    .build()
+            )
             player.isLooping = loop
             musicPlayer = player
             currentMusicRes = resourceName
@@ -187,6 +193,20 @@ class AudioModule(private val reactContext: ReactApplicationContext) :
         try {
             if (musicPlayer != null && musicPlayer?.isPlaying == false && musicVolume > 0f) {
                 musicPlayer?.start()
+            }
+        } catch (_: Exception) {}
+    }
+
+    @ReactMethod
+    fun setVoiceCommunicationMode(enabled: Boolean) {
+        try {
+            if (enabled) {
+                audioManager.mode = AudioManager.MODE_IN_COMMUNICATION
+                val hasExternal = audioManager.isWiredHeadsetOn || audioManager.isBluetoothScoOn || audioManager.isBluetoothA2dpOn
+                audioManager.isSpeakerphoneOn = !hasExternal
+            } else {
+                audioManager.isSpeakerphoneOn = false
+                audioManager.mode = AudioManager.MODE_NORMAL
             }
         } catch (_: Exception) {}
     }

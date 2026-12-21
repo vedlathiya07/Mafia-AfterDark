@@ -289,9 +289,8 @@ export function GameplayScreen(): React.ReactElement {
   }, [myFaction, alive, setVoicePermission]);
 
   const handleMicToggle = () => {
-    const newMuted = !microphoneMuted;
-    setMicrophoneMuted(newMuted);
-    voiceService.setMuted(newMuted);
+    const { handleContextualMicToggle } = require('../services/micToggleHelper');
+    handleContextualMicToggle(setMicrophoneMuted).catch(() => {});
   };
 
   const handleSendChat = () => {
@@ -922,6 +921,52 @@ export function GameplayScreen(): React.ReactElement {
             Spectator Mode • Observing public phases only
           </Text>
         </View>
+      ) : null}
+
+      {/* Compact contextual role & phase objective strip */}
+      {myRole && currentPhase !== 'lobby' && currentPhase !== 'role-reveal' && currentPhase !== 'results' ? (
+        <TouchableOpacity
+          onPress={() => setShowRoleCard(true)}
+          activeOpacity={0.75}
+          accessibilityRole="button"
+          accessibilityLabel="View my role and objective"
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: Theme.spacing.sm,
+            paddingHorizontal: Theme.spacing.lg,
+            paddingVertical: Theme.spacing.xs,
+            backgroundColor: Theme.semanticColors.surfaceOverlay,
+            borderBottomWidth: Theme.borderWidth.hairline,
+            borderBottomColor: Theme.semanticColors.borderSubtle,
+          }}
+        >
+          <View
+            style={{
+              width: 3,
+              height: 18,
+              backgroundColor: getFactionColor(myFaction || 'town'),
+              borderRadius: 1,
+            }}
+          />
+          <Text variant="labelSmall" style={{ color: Theme.semanticColors.textPrimary, fontWeight: '600' }}>
+            {getRoleData(myRole).name}
+          </Text>
+          <Text variant="labelXSmall" style={{ color: Theme.semanticColors.textSecondary, flex: 1 }} numberOfLines={1}>
+            {!alive
+              ? 'Eliminated — observing match'
+              : currentPhase === 'night'
+              ? getValidNightActions().length > 0
+                ? 'Select a target for your night action'
+                : 'No night action — wait for morning'
+              : currentPhase === 'discussion'
+              ? 'Discuss clues and share suspicions'
+              : currentPhase === 'voting' || currentPhase === 'revoting'
+              ? 'Cast your vote or abstain'
+              : 'Review phase updates'}
+          </Text>
+          <Icon name="chevron-right" size={14} color="textTertiary" />
+        </TouchableOpacity>
       ) : null}
 
       {/* Animated phase content */}

@@ -172,3 +172,41 @@ describe('Mode Configuration Registry & Socket Validation', () => {
     expect(formatConnectionError('timeout')).toMatch(/retry/i);
   });
 });
+
+describe('Anti-Pill, Native Lifecycle & Voice Signaling Safeguards', () => {
+  it('avoids pill-shaped borderRadius.round on UI badges, buttons, and panels', () => {
+    const srcDir = path.resolve(__dirname, '..');
+    const files = getAllSourceFiles(srcDir);
+    const pillViolations: string[] = [];
+
+    for (const file of files) {
+      const rel = path.relative(srcDir, file).replace(/\\/g, '/');
+      if (rel === 'theme/spacing.ts' || rel.endsWith('Avatar.tsx') || rel.endsWith('MicrophoneControl.tsx')) {
+        continue;
+      }
+      const content = fs.readFileSync(file, 'utf8');
+      if (/borderRadius\s*:\s*[^,\n]*\.round\b/.test(content)) {
+        pillViolations.push(rel);
+      }
+    }
+
+    expect(pillViolations).toEqual([]);
+  });
+
+  it('passes null to super.onCreate in MainActivity.kt to prevent ScreenStackFragment restoration crash', () => {
+    const mainActivityPath = path.resolve(
+      __dirname,
+      '../../android/app/src/main/java/com/mafiaafterdark/MainActivity.kt'
+    );
+    const content = fs.readFileSync(mainActivityPath, 'utf8');
+    expect(content).toContain('super.onCreate(null)');
+    expect(content).not.toContain('super.onCreate(savedInstanceState)');
+  });
+
+  it('uses server-compatible toId field in WebRTC signaling payloads', () => {
+    const voiceServicePath = path.resolve(__dirname, '../services/voiceService.ts');
+    const content = fs.readFileSync(voiceServicePath, 'utf8');
+    expect(content).toContain('toId: userId');
+    expect(content).not.toContain('targetId: userId');
+  });
+});

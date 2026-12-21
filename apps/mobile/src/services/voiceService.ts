@@ -12,9 +12,10 @@ import {
   MediaStreamTrack,
   registerGlobals,
 } from 'react-native-webrtc';
-import { Platform, PermissionsAndroid } from 'react-native';
+import { Platform, NativeModules, AppState } from 'react-native';
 import { EventEmitter } from './SimpleEventEmitter';
 import { socketService } from './socketService';
+import { permissionService, PermissionStatus } from './permissionService';
 import { VoicePermissions, ClientToServerEvents, ServerToClientEvents } from '@mafia-after-dark/shared';
 
 // Register WebRTC globals
@@ -124,18 +125,30 @@ class VoiceService extends EventEmitter {
   // INITIALIZATION
   // ============================================
 
-  async initialize(): Promise<void> {
+  async initialize(requestPermission: boolean = true): Promise<void> {
     try {
-      const hasPermission = await this.requestMicrophonePermission();
-      if (!hasPermission) {
-        throw new Error('Microphone permission denied');
+      const status = requestPermission
+        ? await permissionService.requestMicrophonePermission()
+        : await permissionService.checkMicrophonePermission();
+      if (status !== 'granted') {
+        const err = new Error(
+          status === 'blocked' ? 'Microphone permission blocked' : 'Microphone permission denied'
+        );
+        (err as any).permissionStatus = status;
+        throw err;
       }
 
-      this.localStream = await mediaDevices.getUserMedia({
-        audio: AUDIO_CONSTRAINTS as any,
-        video: false,
-      });
-      this.setupAudioAnalysis();
+      if (!this.localStream) {
+        this.localStream = await mediaDevices.getUserMedia({
+          audio: AUDIO_CONSTRAINTS as any,
+          video: false,
+        });
+        // Always start muted until explicitly unmuted
+        this.localStream.getAudioTracks().forEach((track) => {
+          track.enabled = false;
+        });
+        this.setupAudioAnalysis();
+      }
 
       this.emit('initialized', { stream: this.localStream });
     } catch (error) {
@@ -144,22 +157,42 @@ class VoiceService extends EventEmitter {
     }
   }
 
-  private async requestMicrophonePermission(): Promise<boolean> {
-    if (Platform.OS === 'android') {
-      const granted = await PermissionsAndroid.request(
-        PermissionsAndroid.PERMISSIONS.RECORD_AUDIO,
-        {
-          title: 'Microphone Permission',
-          message: 'Mafia: After Dark needs microphone access for voice chat',
-          buttonNeutral: 'Ask Later',
-          buttonNegative: 'Deny',
-          buttonPositive: 'Allow',
+  async checkMicrophonePermission(): Promise<PermissionStatus> {
+    return permissionService.checkMicrophonePermission();
+  }
+
+  async requestMicrophonePermission(): Promise<PermissionStatus> {
+    return permissionService.requestMicrophonePermission();
+  }
+
+  private async attachLocalTrackToPeers(): Promise<void> {
+    if (!this.localStream) return;
+    const tracks = this.localStream.getTracks();
+    for (const [userId, pc] of this.peerConnections.entries()) {
+      const existingSenders = pc.getSenders?.() || [];
+      let added = false;
+      for (const track of tracks) {
+        const alreadyAttached = existingSenders.some(
+          (s: any) => s.track && s.track.id === track.id
+        );
+        if (!alreadyAttached) {
+          pc.addTrack(track, this.localStream);
+          added = true;
         }
-      );
-      return granted === PermissionsAndroid.RESULTS.GRANTED;
+      }
+      if (added && pc.signalingState === 'stable') {
+        try {
+          const offer = await pc.createOffer({ offerToReceiveAudio: true });
+          await pc.setLocalDescription(offer);
+          (socketService.emitToServer as (event: string, data: any) => void)('voice:offer', {
+            toId: userId,
+            offer: pc.localDescription,
+          });
+        } catch {
+          // Ignore renegotiation race; peer offer/answer will sync
+        }
+      }
     }
-    // iOS permissions handled by Info.plist and system prompt
-    return true;
   }
 
   private setupAudioAnalysis(): void {
@@ -244,26 +277,38 @@ class VoiceService extends EventEmitter {
   // ============================================
 
   private createPeerConnection(userId: string): RTCPeerConnection {
+    const existing = this.peerConnections.get(userId);
+    if (existing) {
+      const state = existing.connectionState;
+      if (state !== 'closed' && state !== 'failed') {
+        return existing;
+      }
+      try {
+        existing.close();
+      } catch {
+        // Ignore
+      }
+      this.peerConnections.delete(userId);
+    }
+
     const config: RTCConfiguration = {
       iceServers: DEFAULT_ICE_SERVERS,
-      // sdpSemantics not supported in react-native-webrtc
     };
 
     const pc = new RTCPeerConnection(config);
 
-    // Add local tracks
+    // Add local tracks if already acquired
     if (this.localStream) {
       this.localStream.getTracks().forEach(track => {
         pc.addTrack(track, this.localStream!);
       });
     }
 
-    // Handle ICE candidates
+    // Handle ICE candidates (server expects toId)
     pc.onicecandidate = (event: any) => {
       if (event.candidate) {
-        // Type assertion needed due to generic constraint inference issues
         (socketService.emitToServer as (event: string, data: any) => void)('voice:ice-candidate', {
-          targetId: userId,
+          toId: userId,
           candidate: event.candidate,
         });
       }
@@ -303,7 +348,7 @@ class VoiceService extends EventEmitter {
     const pc = this.createPeerConnection(userId);
     const offer = await pc.createOffer({ offerToReceiveAudio: true });
     await pc.setLocalDescription(offer);
-    (socketService.emitToServer as (event: string, data: any) => void)('voice:offer', { targetId: userId, offer: pc.localDescription });
+    (socketService.emitToServer as (event: string, data: any) => void)('voice:offer', { toId: userId, offer: pc.localDescription });
   }
 
   async handleOffer(userId: string, offer: any): Promise<void> {
@@ -311,7 +356,7 @@ class VoiceService extends EventEmitter {
     await pc.setRemoteDescription(new RTCSessionDescription(offer));
     const answer = await pc.createAnswer();
     await pc.setLocalDescription(answer);
-    (socketService.emitToServer as (event: string, data: any) => void)('voice:answer', { targetId: userId, answer: pc.localDescription });
+    (socketService.emitToServer as (event: string, data: any) => void)('voice:answer', { toId: userId, answer: pc.localDescription });
   }
 
   async handleAnswer(userId: string, answer: any): Promise<void> {
@@ -340,12 +385,20 @@ class VoiceService extends EventEmitter {
     store.setVoiceConnectionState('connecting');
 
     try {
-      if (!this.localStream) {
-        const initPromise = this.initialize();
+      // Never prompt for microphone permission at room entry; only pre-acquire if already granted
+      const micStatus = await permissionService.checkMicrophonePermission();
+      if (micStatus === 'granted' && !this.localStream) {
+        const initPromise = this.initialize(false);
         const timeoutPromise = new Promise<never>((_, reject) =>
-          setTimeout(() => reject(new Error('Voice initialization timed out')), 10000)
+          setTimeout(() => reject(new Error('Voice initialization timed out')), 8000)
         );
         await Promise.race([initPromise, timeoutPromise]);
+      }
+
+      try {
+        NativeModules?.AudioModule?.setVoiceCommunicationMode?.(true);
+      } catch {
+        // Ignore in tests
       }
 
       // Start initially muted per product rules
@@ -354,16 +407,13 @@ class VoiceService extends EventEmitter {
       socketService.joinVoice(roomId);
       store.setVoiceConnectionState('connected');
       this.emit('room:joined', { roomId });
-    } catch (error) {
-      const msg = error instanceof Error ? error.message : String(error);
-      this.connected = false;
-      if (/permission/i.test(msg)) {
-        store.setVoiceConnectionState('permission-required');
-      } else {
-        store.setVoiceConnectionState('unavailable');
-      }
-      // Still join signaling room so player can hear peers if permitted
+    } catch {
+      // Still join signaling room in receive-only mode so player can hear peers
+      this.setMuted(true);
+      this.connected = true;
       socketService.joinVoice(roomId);
+      store.setVoiceConnectionState('connected');
+      this.emit('room:joined', { roomId });
     }
   }
 
@@ -378,14 +428,26 @@ class VoiceService extends EventEmitter {
       // Ignore in isolated unit tests
     }
 
+    try {
+      NativeModules?.AudioModule?.setVoiceCommunicationMode?.(false);
+    } catch {
+      // Ignore in tests
+    }
+
     // Stop speaking detection
     if (this.speakingDetectionInterval) {
       clearTimeout(this.speakingDetectionInterval);
       this.speakingDetectionInterval = null;
     }
 
+    // Release microphone hardware resource when leaving room
+    if (this.localStream) {
+      this.localStream.getTracks().forEach((track) => track.stop());
+      this.localStream = null;
+    }
+
     // Close all peer connections
-    for (const [userId, pc] of this.peerConnections) {
+    for (const [, pc] of this.peerConnections) {
       pc.close();
     }
     this.peerConnections.clear();
@@ -417,10 +479,48 @@ class VoiceService extends EventEmitter {
     this.emit('muted-changed', { muted });
   }
 
+  async toggleMuteWithPermission(): Promise<{ muted: boolean; permissionStatus: PermissionStatus }> {
+    if (!this.muted) {
+      this.setMuted(true);
+      return { muted: true, permissionStatus: await permissionService.checkMicrophonePermission() };
+    }
+
+    const status = await permissionService.requestMicrophonePermission();
+    if (status !== 'granted') {
+      this.setMuted(true);
+      try {
+        const { useGameStore } = require('../store/gameStore');
+        useGameStore.getState().setVoiceConnectionState('permission-required');
+      } catch {
+        // Ignore in tests
+      }
+      this.emit('permission-denied', { status });
+      return { muted: true, permissionStatus: status };
+    }
+
+    if (!this.localStream) {
+      await this.initialize(false);
+      await this.attachLocalTrackToPeers();
+    }
+
+    try {
+      const { useGameStore } = require('../store/gameStore');
+      useGameStore.getState().setVoiceConnectionState('connected');
+    } catch {
+      // Ignore in tests
+    }
+
+    this.setMuted(false);
+    return { muted: false, permissionStatus: 'granted' };
+  }
+
   toggleMute(): boolean {
-    const newMuted = !this.muted;
-    this.setMuted(newMuted);
-    return newMuted;
+    if (this.muted) {
+      this.toggleMuteWithPermission().catch(() => {});
+      return this.muted;
+    }
+    this.setMuted(true);
+    return true;
   }
 
   isMuted(): boolean {

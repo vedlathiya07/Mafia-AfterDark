@@ -354,7 +354,7 @@ export const RoleCard = memo(
                     paddingHorizontal: theme.spacing.md,
                     paddingVertical: theme.spacing.xs,
                     backgroundColor: theme.semanticColors[faction.transparent as any],
-                    borderRadius: theme.borderRadius.round,
+                    borderRadius: theme.borderRadius.xs,
                     borderWidth: theme.borderWidth.thin,
                     borderColor: theme.semanticColors[faction.primary as any],
                     alignSelf: 'center',

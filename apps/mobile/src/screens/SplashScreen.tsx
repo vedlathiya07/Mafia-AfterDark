@@ -94,7 +94,7 @@ export function SplashScreen(): React.ReactElement {
       subtitleOpacity.value = withDelay(220, withTiming(1, { duration: 340, easing: Easings.smoothOut }));
     }
 
-    const delayMs = reducedMotion ? 180 : 750;
+    const delayMs = reducedMotion ? 100 : 320;
     const timer = setTimeout(() => {
       navigateNext();
     }, delayMs);

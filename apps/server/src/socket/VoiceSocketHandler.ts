@@ -158,16 +158,15 @@ export function initializeVoiceSocketHandlers(io: SocketIOServer): void {
     });
 
     // WebRTC signaling: offer / answer / ice-candidate
-    const relaySignal = (event: 'voice:offer' | 'voice:answer' | 'voice:ice-candidate', payload: { toId: string; [key: string]: unknown }) => {
+    const relaySignal = (
+      event: 'voice:offer' | 'voice:answer' | 'voice:ice-candidate',
+      payload: { toId?: string; targetId?: string; [key: string]: unknown }
+    ) => {
       const ctx = resolveContext();
-      if (!ctx || !payload?.toId) return;
+      const targetId = payload?.toId || payload?.targetId;
+      if (!ctx || !targetId) return;
 
-      const match = matchManager.getMatchByRoomId(ctx.room.id);
-      if (!isVoiceTransmitAllowed(ctx.room, match, ctx.session.playerId)) {
-        return;
-      }
-
-      const targetPlayer = ctx.room.players.get(payload.toId);
+      const targetPlayer = ctx.room.players.get(targetId);
       if (!targetPlayer || !targetPlayer.socketId) return;
 
       const targetSocket = io.sockets.sockets.get(targetPlayer.socketId);
@@ -179,9 +178,9 @@ export function initializeVoiceSocketHandlers(io: SocketIOServer): void {
       });
     };
 
-    socket.on('voice:offer', (data: { toId: string; offer: unknown }) => relaySignal('voice:offer', data));
-    socket.on('voice:answer', (data: { toId: string; answer: unknown }) => relaySignal('voice:answer', data));
-    socket.on('voice:ice-candidate', (data: { toId: string; candidate: unknown }) => relaySignal('voice:ice-candidate', data));
+    socket.on('voice:offer', (data: { toId?: string; targetId?: string; offer: unknown }) => relaySignal('voice:offer', data));
+    socket.on('voice:answer', (data: { toId?: string; targetId?: string; answer: unknown }) => relaySignal('voice:answer', data));
+    socket.on('voice:ice-candidate', (data: { toId?: string; targetId?: string; candidate: unknown }) => relaySignal('voice:ice-candidate', data));
 
     // Mute state
     socket.on('voice:mute', (data: { muted: boolean }) => {
