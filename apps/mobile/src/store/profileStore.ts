@@ -364,12 +364,15 @@ export const useProfileStore = create<ProfileStoreState>()(
       }),
       onRehydrateStorage: () => (state) => {
         if (state) {
-          // Ensure legacy profiles with valid nickname are marked onboarded
           if (state.profile?.nickname && (!state.initialized || !state.onboardingCompleted)) {
             state.initialized = true;
             state.onboardingCompleted = true;
           }
           state.setHasHydrated(true);
+        } else {
+          queueMicrotask(() => {
+            useProfileStore.setState({ _hasHydrated: true });
+          });
         }
       },
       migrate: (persistedState: any, version: number) => {
@@ -408,6 +411,14 @@ export const selectIsOnboarded = (state: ProfileStoreState): boolean =>
       state.profile?.id &&
       state.profile?.nickname
   );
+
+// Guarantee _hasHydrated flips true even if synchronous MMKV hydration completed during create()
+if (useProfileStore.persist?.hasHydrated?.()) {
+  useProfileStore.setState({ _hasHydrated: true });
+}
+useProfileStore.persist?.onFinishHydration?.(() => {
+  useProfileStore.setState({ _hasHydrated: true });
+});
 
 // Selectors
 export const selectProfile = () => useProfileStore.getState().profile;

@@ -43,10 +43,10 @@ export function SplashScreen(): React.ReactElement {
   const reducedMotion = useProfileStore((s) => s.audioSettings?.reducedMotion ?? false);
   const navigatedRef = useRef(false);
 
-  const titleOpacity = useSharedValue(reducedMotion ? 1 : 0);
-  const titleScale = useSharedValue(reducedMotion ? 1 : 0.94);
-  const lineWidth = useSharedValue(reducedMotion ? 96 : 0);
-  const subtitleOpacity = useSharedValue(reducedMotion ? 1 : 0);
+  const titleOpacity = useSharedValue(reducedMotion ? 1 : 0.25);
+  const titleScale = useSharedValue(reducedMotion ? 1 : 0.96);
+  const lineWidth = useSharedValue(reducedMotion ? 96 : 24);
+  const subtitleOpacity = useSharedValue(reducedMotion ? 1 : 0.25);
 
   const animatedTitleStyle = useAnimatedStyle(() => ({
     opacity: titleOpacity.value,
@@ -63,9 +63,6 @@ export function SplashScreen(): React.ReactElement {
 
   const navigateNext = () => {
     if (navigatedRef.current) return;
-    if (!useProfileStore.getState()._hasHydrated && !useProfileStore.persist?.hasHydrated?.()) {
-      return;
-    }
     navigatedRef.current = true;
     hasPlayedColdSplash = true;
 
@@ -99,9 +96,7 @@ export function SplashScreen(): React.ReactElement {
 
     const delayMs = reducedMotion ? 180 : 750;
     const timer = setTimeout(() => {
-      if (hasHydrated) {
-        navigateNext();
-      }
+      navigateNext();
     }, delayMs);
     return () => clearTimeout(timer);
   }, [hasHydrated]);

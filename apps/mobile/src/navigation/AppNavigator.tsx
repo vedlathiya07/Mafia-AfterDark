@@ -132,13 +132,29 @@ const linking = {
 };
 
 export function AppNavigator(): React.ReactElement {
-  const hasHydrated = useProfileStore(
-    (s) => s._hasHydrated || useProfileStore.persist?.hasHydrated?.()
+  const storeHydrated = useProfileStore((s) => s._hasHydrated);
+  const [hydrated, setHydrated] = React.useState<boolean>(
+    () => storeHydrated || Boolean(useProfileStore.persist?.hasHydrated?.())
   );
   const isOnboarded = useProfileStore(selectIsOnboarded);
   const reducedMotion = useProfileStore((s) => s.audioSettings?.reducedMotion ?? false);
 
-  if (!hasHydrated) {
+  React.useEffect(() => {
+    if (storeHydrated || useProfileStore.persist?.hasHydrated?.()) {
+      setHydrated(true);
+      return;
+    }
+    const unsub = useProfileStore.persist?.onFinishHydration?.(() => {
+      setHydrated(true);
+    });
+    const fallback = setTimeout(() => setHydrated(true), 120);
+    return () => {
+      unsub?.();
+      clearTimeout(fallback);
+    };
+  }, [storeHydrated]);
+
+  if (!hydrated) {
     return <View style={{ flex: 1, backgroundColor: Theme.semanticColors.background }} />;
   }
 
@@ -149,7 +165,6 @@ export function AppNavigator(): React.ReactElement {
         screenOptions={{
           headerShown: false,
           animation: reducedMotion ? 'none' : 'slide_from_right',
-          animationDuration: 260,
           contentStyle: { backgroundColor: Theme.semanticColors.background },
         }}
       >
