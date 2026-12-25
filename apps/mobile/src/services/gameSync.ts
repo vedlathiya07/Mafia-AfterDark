@@ -290,6 +290,13 @@ export function initGameSync(): () => void {
         personalVictories: personalVictories as PersonalVictory[],
         finalState: normalizedFinalState,
       });
+      const winSfx =
+        winningFaction === 'town'
+          ? SOUND_KEYS.MUSIC_VICTORY_TOWN
+          : winningFaction === 'mafia'
+          ? SOUND_KEYS.MUSIC_VICTORY_MAFIA
+          : SOUND_KEYS.MUSIC_VICTORY_ASSASSIN;
+      audioService.playSfx(winSfx).catch(() => {});
       audioSceneManager.syncToAppState(true, 'results', winningFaction as Faction).catch(() => {});
       moderatorService.announceResult(winningFaction as Faction).catch(() => {});
 

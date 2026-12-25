@@ -85,7 +85,7 @@ export function SettingsScreen(): React.ReactElement {
             {t('home.settings')}
           </Text>
           <Text variant="bodySmall" color="textSecondary" style={{ marginTop: 2 }}>
-            Audio, language, accessibility & server connection
+            {t('settings.subtitle', { defaultValue: 'Audio, language, accessibility & server connection' })}
           </Text>
         </View>
       }

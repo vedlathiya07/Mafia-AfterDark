@@ -42,6 +42,12 @@ const names = [
   "Yash", "Manav", "Raj", "Neel"
 ];
 
+const botAvatars = [
+  "stranger", "guardian", "monarch", "judge",
+  "watcher", "marksman", "keeper", "ace",
+  "duelist", "reaper", "champion", "detective"
+];
+
 const clients = [];
 const pick = list =>
   list[Math.floor(Math.random() * list.length)];
@@ -51,6 +57,7 @@ console.log("Starting", COUNT, "automated players...");
 
 for (let i = 0; i < COUNT; i++) {
   const name = names[i] || `Player${i + 1}`;
+  const botAvatar = botAvatars[i % botAvatars.length];
   let playerId;
   let alive = true;
 
@@ -68,7 +75,8 @@ for (let i = 0; i < COUNT; i++) {
 
     socket.emit("room:join", {
       code: ROOM,
-      nickname: name
+      nickname: name,
+      avatar: botAvatar
     });
   });
 

@@ -54,7 +54,7 @@ const SCENE_PALETTES: Record<NoirSceneVariant, { top: string; mid: string; glow:
   draw: { top: '#101115', mid: '#1D1E25', glow: Colors.mutedBronzeGlow, fog: '#292A33' },
 };
 
-export function NoirScene({
+export const NoirScene = React.memo(function NoirScene({
   variant,
   width = '100%',
   height = 240,
@@ -182,6 +182,6 @@ export function NoirScene({
       <Line x1="0" y1="219" x2="400" y2="219" stroke={palette.glow} strokeOpacity="0.22" strokeWidth={1} />
     </Svg>
   );
-}
+});
 
 export default NoirScene;

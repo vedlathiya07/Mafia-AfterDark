@@ -240,7 +240,7 @@ function renderSceneAndSilhouette(roleId: RoleId, accent: string): React.ReactEl
   }
 }
 
-export function RolePortrait({
+export const RolePortrait = React.memo(function RolePortrait({
   roleId,
   size = 120,
   showFrame = true,
@@ -280,6 +280,6 @@ export function RolePortrait({
       )}
     </Svg>
   );
-}
+});
 
 export default RolePortrait;

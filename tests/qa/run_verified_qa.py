@@ -22,7 +22,7 @@ from PIL import Image
 SERIAL = "emulator-5554"
 PKG = "com.mafiaafterdark"
 REPO_ROOT = Path(r"D:\Mafia-AfterDark_claude")
-OUT_ROOT = Path(r"D:\Mafia-AfterDark_Verified_QA\v1.3.0-qa")
+OUT_ROOT = Path(r"D:\Mafia-AfterDark_Verified_QA\v1.3.1-qa")
 SCRCPY_EXE = Path(r"D:\Mafia-AfterDark_Complete_QA\tools\scrcpy-win64-v5.2\scrcpy.exe")
 
 MANIFEST = []
@@ -246,9 +246,9 @@ def main():
     capture_and_verify("12_Secondary", "12_Profile.png", [("profile", lambda ns: find_node(ns, text_contains="HostPlayer") is not None)])
     adb("shell", "input", "tap", "135", "2270")  # Home tab
 
-    # 6. Full 5-Player Match + Rematch + Second Match Start with audio recording
+    # 6. Lobby seating verification for 1..6 players + Full 5-Player Match + Rematch + Second Match Start
     ok, nodes = wait_for(lambda ns: find_node(ns, res_id_contains="home-create-room-btn") is not None, "home_pre_room", timeout=15)
-    rec_proc = start_scrcpy_record("03_Complete_Match_With_Rematch.mp4")
+    rec_proc = start_scrcpy_record("01_Active_Player_Complete_Match.mp4")
     bots_proc = None
     try:
         tap_node(nodes, res_id_contains="home-create-room-btn")

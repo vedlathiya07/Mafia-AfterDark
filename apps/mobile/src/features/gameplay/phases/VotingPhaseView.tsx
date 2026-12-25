@@ -215,7 +215,13 @@ export function VotingPhaseView({
           fullWidth
           disabled={!selectedTarget || submissionState === 'submitting'}
           loading={submissionState === 'submitting'}
-          label={selectedName ? `Vote: ${selectedName}` : 'Select a Suspect or Abstain'}
+          label={
+            selectedName === 'Abstain'
+              ? 'Confirm Abstain'
+              : selectedName
+              ? `Vote for ${selectedName}`
+              : 'Select a Suspect or Abstain'
+          }
           onPress={() => {
             if (selectedTarget) {
               onSubmitVote(selectedTarget);

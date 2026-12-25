@@ -99,6 +99,7 @@
     "backToHome": "Back to Home"
   },
   "settings": {
+    "subtitle": "Audio, language, accessibility & server connection",
     "audio": "Audio",
     "musicVolume": "Music Volume",
     "sfxVolume": "SFX Volume",

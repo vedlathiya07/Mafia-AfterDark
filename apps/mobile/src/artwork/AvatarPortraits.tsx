@@ -53,6 +53,14 @@ export function isNoirAvatarId(value: unknown): value is NoirAvatarId {
   return typeof value === 'string' && NOIR_AVATAR_IDS.includes(value.toLowerCase() as NoirAvatarId);
 }
 
+export function getDeterministicAvatarId(seed: string): NoirAvatarId {
+  let hash = 0;
+  for (let i = 0; i < seed.length; i++) {
+    hash = (hash * 31 + seed.charCodeAt(i)) >>> 0;
+  }
+  return NOIR_AVATAR_IDS[hash % NOIR_AVATAR_IDS.length];
+}
+
 const AVATAR_ACCENTS: Record<NoirAvatarId, string> = {
   phantom: Colors.antiqueGold,
   stranger: Colors.steelBlueLight,
@@ -199,7 +207,7 @@ function renderBust(id: NoirAvatarId, accent: string): React.ReactElement {
   }
 }
 
-export function AvatarPortrait({
+export const AvatarPortrait = React.memo(function AvatarPortrait({
   avatarId,
   size = 48,
 }: {
@@ -224,6 +232,6 @@ export function AvatarPortrait({
       {renderBust(resolved, accent)}
     </Svg>
   );
-}
+});
 
 export default AvatarPortrait;

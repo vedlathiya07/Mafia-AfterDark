@@ -1,7 +1,8 @@
 /**
- * Mafia: After Dark - v1.3.0 QA Regression Test Suite
+ * Mafia: After Dark - v1.3.0 / v1.3.1 QA Regression Test Suite
  * Covers audio scene switching, home-in-match guard, lifecycle cleanup,
- * onboarding & language persistence, action/vote acknowledgement, and rematch reset.
+ * onboarding & language persistence, action/vote acknowledgement, rematch reset,
+ * and deterministic lobby seating bounding-box overlap checks.
  */
 
 jest.mock('react-native', () => ({
@@ -39,8 +40,9 @@ import { audioSceneManager, resolveAudioScene } from '../services/audioSceneMana
 import { audioService } from '../services/audioService';
 import { useProfileStore, selectIsOnboarded } from '../store/profileStore';
 import { useGameStore } from '../store/gameStore';
+import { boxesOverlap, computeLobbySeatingLayout } from '../features/lobby/lobbySeating';
 
-describe('v1.3.0-qa Regression Suite', () => {
+describe('v1.3.1-qa Regression Suite', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     audioSceneManager.resetForTests();
@@ -66,6 +68,9 @@ describe('v1.3.0-qa Regression Suite', () => {
 
     await audioSceneManager.syncToAppState(true, 'voting');
     expect(NativeModules.AudioModule.playMusic).toHaveBeenLastCalledWith('music_voting', expect.any(Number), true);
+
+    await audioSceneManager.syncToAppState(true, 'results', 'mafia');
+    expect(NativeModules.AudioModule.playMusic).toHaveBeenLastCalledWith('ambience_night', expect.any(Number), true);
   });
 
   it('prevents Home mount from restarting music_home while a match is active', async () => {
@@ -103,5 +108,21 @@ describe('v1.3.0-qa Regression Suite', () => {
     gs.resetGame();
     expect(useGameStore.getState().voteLocked).toBe(false);
     expect(useGameStore.getState().actionSubmissionState).toBe('idle');
+  });
+
+  it('guarantees zero bounding-box overlap for 1-6 lobby seats across 320dp, 360dp, and 412dp widths', () => {
+    for (const width of [288, 328, 380]) {
+      for (let count = 1; count <= 6; count++) {
+        const layout = computeLobbySeatingLayout(count, width, 264);
+        if (layout.mode === 'table') {
+          expect(layout.seats).toHaveLength(count);
+          for (let i = 0; i < layout.seats.length; i++) {
+            for (let j = i + 1; j < layout.seats.length; j++) {
+              expect(boxesOverlap(layout.seats[i], layout.seats[j], 2)).toBe(false);
+            }
+          }
+        }
+      }
+    }
   });
 });

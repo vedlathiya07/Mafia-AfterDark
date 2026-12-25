@@ -21,7 +21,7 @@ import Animated, {
   Layout,
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
+import { useIsFocused, useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import {
   Text,
   Button,
@@ -32,6 +32,7 @@ import {
   IconName,
 } from '../components/primitives';
 import { NoirScene, AtmosphericVfx } from '../artwork';
+import { computeLobbySeatingLayout } from '../features/lobby/lobbySeating';
 import { Theme } from '../theme';
 import { useGameStore } from '../store/gameStore';
 import { socketService } from '../services/socketService';
@@ -45,6 +46,7 @@ type RouteParams = RouteProp<RootStackParamList, 'Lobby'>;
 
 export function LobbyScreen(): React.ReactElement {
   const navigation = useNavigation();
+  const isFocused = useIsFocused();
   const route = useRoute<RouteParams>();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
@@ -67,6 +69,7 @@ export function LobbyScreen(): React.ReactElement {
   const [showQrModal, setShowQrModal] = useState(false);
   const [startingMatch, setStartingMatch] = useState(false);
   const [lobbyError, setLobbyError] = useState<string | null>(null);
+  const [tableLayout, setTableLayout] = useState<{ width: number; height: number }>({ width: 0, height: 0 });
   const prevCountRef = useRef<number>(0);
 
   const playersList: RoomPlayer[] = useMemo(() => {
@@ -212,7 +215,7 @@ export function LobbyScreen(): React.ReactElement {
       backgroundLayer={
         <View style={{ flex: 1, backgroundColor: Theme.semanticColors.background }}>
           <NoirScene variant="gathering-table" height={260} />
-          <AtmosphericVfx variant="motes" height={260} />
+          <AtmosphericVfx variant="motes" height={260} paused={!isFocused} />
         </View>
       }
       header={
@@ -239,7 +242,7 @@ export function LobbyScreen(): React.ReactElement {
               {currentRoom.name || 'Secret Gathering'}
             </Text>
             <Text variant="labelXSmall" color="textMuted">
-              {seatedCount} / {maxPlayers} seated • {voiceStatusLabel}
+              {seatedCount} / {maxPlayers} seated • {readyCount}/{connectedCount} ready • {voiceStatusLabel}
             </Text>
           </View>
 
@@ -355,117 +358,129 @@ export function LobbyScreen(): React.ReactElement {
         </View>
       }
     >
-      {/* Interactive Social Gathering Table for 1-6 players, or compact header for 7+ */}
-      {playersList.length <= 6 ? (
-        <View style={{ paddingHorizontal: Theme.spacing.lg, paddingTop: Theme.spacing.sm }}>
-          <View
-            style={{
-              height: 248,
-              borderRadius: Theme.borderRadius.lg,
-              backgroundColor: 'rgba(14, 15, 20, 0.52)',
-              borderWidth: Theme.borderWidth.hairline,
-              borderColor: 'rgba(203, 166, 106, 0.18)',
-              position: 'relative',
-              overflow: 'hidden',
-              justifyContent: 'center',
-              alignItems: 'center',
-            }}
-            testID="lobby-interactive-table"
-          >
-            {/* Central mahogany table */}
-            <View
-              pointerEvents="none"
-              style={{
-                width: 116,
-                height: 58,
-                borderRadius: 29,
-                backgroundColor: '#1E1511',
-                borderWidth: 1.5,
-                borderColor: 'rgba(203, 166, 106, 0.4)',
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-            >
-              <Text variant="labelXSmall" style={{ color: Theme.colors.champagne, letterSpacing: 1 }}>
-                {readyCount}/{connectedCount} READY
-              </Text>
-              <Text variant="labelXSmall" style={{ color: Theme.semanticColors.textMuted, marginTop: 1 }}>
-                {seatedCount}/{maxPlayers} SEATED
-              </Text>
-            </View>
+      {/* Interactive Social Gathering Table for 1-6 players (deterministic measured seating, no central pill) */}
+      {(() => {
+        const seating =
+          playersList.length <= 6
+            ? computeLobbySeatingLayout(playersList.length, tableLayout.width, tableLayout.height)
+            : { mode: 'grid' as const, seats: [] };
+        const showTable = playersList.length <= 6 && (tableLayout.width === 0 || seating.mode === 'table');
 
-            {/* Radial seats around table */}
-            {playersList.map((player, idx) => {
-              const total = Math.max(1, playersList.length);
-              const angle = (-Math.PI / 2) + (idx * 2 * Math.PI) / total;
-              const containerW = Math.max(280, width - 32);
-              const cx = containerW / 2;
-              const cy = 124;
-              const rx = Math.min(126, containerW * 0.36);
-              const ry = 84;
-              const seatLeft = Math.round(cx + Math.cos(angle) * rx - 44);
-              const seatTop = Math.round(cy + Math.sin(angle) * ry - 34);
-              const isSpeaking = Boolean(speakingPlayers?.has(player.id));
-              return (
-                <Animated.View
-                  key={player.id}
-                  entering={FadeInDown.duration(220)}
-                  style={{
-                    position: 'absolute',
-                    left: seatLeft,
-                    top: seatTop,
-                    alignItems: 'center',
-                    width: 88,
-                  }}
-                >
-                  <View style={{ position: 'relative' }}>
-                    <Avatar
-                      avatar={player.avatar}
-                      initials={player.initials}
-                      size="md"
-                      isSpeaking={isSpeaking}
-                      status={player.isMuted ? 'muted' : 'alive'}
-                    />
-                    {player.isHost ? (
-                      <View
-                        style={{
-                          position: 'absolute',
-                          top: -4,
-                          right: -4,
-                          width: 18,
-                          height: 18,
-                          borderRadius: 9,
-                          backgroundColor: Theme.semanticColors.background,
-                          borderWidth: 1,
-                          borderColor: Theme.semanticColors.brandPrimary,
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                        }}
-                      >
-                        <Icon name="crown" size={11} color="brandPrimary" />
+        if (!showTable) {
+          return null;
+        }
+
+        return (
+          <View style={{ paddingHorizontal: Theme.spacing.lg, paddingTop: Theme.spacing.sm }}>
+            <View
+              onLayout={(e) => {
+                const { width: w, height: h } = e.nativeEvent.layout;
+                if (w > 0 && h > 0 && (Math.abs(w - tableLayout.width) > 2 || Math.abs(h - tableLayout.height) > 2)) {
+                  setTableLayout({ width: w, height: h });
+                }
+              }}
+              style={{
+                height: 264,
+                borderRadius: Theme.borderRadius.lg,
+                backgroundColor: 'rgba(14, 15, 20, 0.52)',
+                borderWidth: Theme.borderWidth.hairline,
+                borderColor: 'rgba(203, 166, 106, 0.18)',
+                position: 'relative',
+                overflow: 'hidden',
+                justifyContent: 'center',
+                alignItems: 'center',
+              }}
+              testID="lobby-interactive-table"
+            >
+              {/* Subtle mahogany table silhouette (no overlapping pill text) */}
+              <View
+                pointerEvents="none"
+                style={{
+                  width: 96,
+                  height: 44,
+                  borderRadius: 12,
+                  backgroundColor: 'rgba(30, 21, 17, 0.72)',
+                  borderWidth: 1,
+                  borderColor: 'rgba(203, 166, 106, 0.28)',
+                }}
+              />
+
+              {/* Render seats only after container is measured */}
+              {tableLayout.width > 0 &&
+                seating.seats.map((seat, idx) => {
+                  const player = playersList[idx];
+                  if (!player) return null;
+                  const isSpeaking = Boolean(speakingPlayers?.has(player.id));
+                  return (
+                    <View
+                      key={player.id}
+                      style={{
+                        position: 'absolute',
+                        left: seat.left,
+                        top: seat.top,
+                        width: seat.width,
+                        height: seat.height,
+                        alignItems: 'center',
+                        justifyContent: 'flex-start',
+                      }}
+                    >
+                      <View style={{ position: 'relative' }}>
+                        <Avatar
+                          avatar={player.avatar}
+                          initials={player.initials}
+                          size="md"
+                          isSpeaking={isSpeaking}
+                          status={player.isMuted ? 'muted' : 'alive'}
+                        />
+                        {player.isHost ? (
+                          <View
+                            style={{
+                              position: 'absolute',
+                              top: -4,
+                              right: -4,
+                              width: 18,
+                              height: 18,
+                              borderRadius: 9,
+                              backgroundColor: Theme.semanticColors.background,
+                              borderWidth: 1,
+                              borderColor: Theme.semanticColors.brandPrimary,
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                            }}
+                          >
+                            <Icon name="crown" size={11} color="brandPrimary" />
+                          </View>
+                        ) : null}
                       </View>
-                    ) : null}
-                  </View>
-                  <Text
-                    variant="labelXSmall"
-                    color="textPrimary"
-                    numberOfLines={1}
-                    style={{ marginTop: 3, fontWeight: '600', textAlign: 'center' }}
-                  >
-                    {player.id === myPlayerId ? `${player.nickname} (You)` : player.nickname}
-                  </Text>
-                </Animated.View>
-              );
-            })}
+                      <Text
+                        variant="labelXSmall"
+                        color="textPrimary"
+                        numberOfLines={1}
+                        style={{ marginTop: 3, fontWeight: '600', textAlign: 'center', maxWidth: seat.width }}
+                      >
+                        {player.id === myPlayerId ? `${player.nickname} (You)` : player.nickname}
+                      </Text>
+                      <Text
+                        variant="labelXSmall"
+                        color={player.isConnected === false ? 'textMuted' : player.isHost || player.isReady ? 'brandPrimary' : 'textMuted'}
+                        numberOfLines={1}
+                        style={{ fontSize: 10, lineHeight: 13 }}
+                      >
+                        {player.isConnected === false
+                          ? 'Reconnecting'
+                          : player.isHost
+                          ? 'Host'
+                          : player.isReady
+                          ? 'Ready'
+                          : 'Waiting'}
+                      </Text>
+                    </View>
+                  );
+                })}
+            </View>
           </View>
-        </View>
-      ) : (
-        <View style={{ height: 56, justifyContent: 'flex-end', paddingHorizontal: Theme.spacing.lg }}>
-          <Text variant="labelXSmall" color="brandPrimary">
-            {readyCount}/{connectedCount} ready
-          </Text>
-        </View>
-      )}
+        );
+      })()}
 
       <View style={{ paddingHorizontal: Theme.spacing.lg, paddingTop: Theme.spacing.md, gap: Theme.spacing.lg }}>
         {/* Invitation Panel */}
@@ -584,8 +599,8 @@ export function LobbyScreen(): React.ReactElement {
           ) : null}
         </View>
 
-        {/* Expanded Roster for 7+ players (1-6 use the Interactive Table above) */}
-        {playersList.length > 6 ? (
+        {/* Expanded Roster for 7+ players OR grid fallback when table space is too narrow */}
+        {playersList.length > 6 || (tableLayout.width > 0 && computeLobbySeatingLayout(playersList.length, tableLayout.width, tableLayout.height).mode === 'grid') ? (
         <View style={{ flex: useCompactList ? 1 : undefined }}>
           <Text variant="labelSmall" color="textSecondary" style={{ marginBottom: Theme.spacing.sm }}>
             Seated Players ({seatedCount} / {maxPlayers})

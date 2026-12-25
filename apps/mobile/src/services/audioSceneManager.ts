@@ -51,10 +51,10 @@ const SCENE_SPECS: Record<AudioSceneId, AudioSceneSpec> = {
   discussion: { sceneId: 'discussion', cueKey: SOUND_KEYS.AMBIENCE_DISCUSSION, sceneGain: 0.45 },
   voting: { sceneId: 'voting', cueKey: SOUND_KEYS.MUSIC_TENSION, sceneGain: 0.88 },
   elimination: { sceneId: 'elimination', cueKey: SOUND_KEYS.AMBIENCE_NIGHT, sceneGain: 0.55 },
-  'results-town': { sceneId: 'results-town', cueKey: SOUND_KEYS.MUSIC_VICTORY_TOWN, sceneGain: 0.92 },
-  'results-mafia': { sceneId: 'results-mafia', cueKey: SOUND_KEYS.MUSIC_VICTORY_MAFIA, sceneGain: 0.92 },
-  'results-neutral': { sceneId: 'results-neutral', cueKey: SOUND_KEYS.MUSIC_VICTORY_ASSASSIN, sceneGain: 0.92 },
-  'results-draw': { sceneId: 'results-draw', cueKey: SOUND_KEYS.MUSIC_DRAW, sceneGain: 0.85 },
+  'results-town': { sceneId: 'results-town', cueKey: SOUND_KEYS.AMBIENCE_MORNING, sceneGain: 0.55 },
+  'results-mafia': { sceneId: 'results-mafia', cueKey: SOUND_KEYS.AMBIENCE_NIGHT, sceneGain: 0.55 },
+  'results-neutral': { sceneId: 'results-neutral', cueKey: SOUND_KEYS.AMBIENCE_NIGHT, sceneGain: 0.55 },
+  'results-draw': { sceneId: 'results-draw', cueKey: SOUND_KEYS.AMBIENCE_LOBBY, sceneGain: 0.50 },
 };
 
 export function resolveAudioScene(

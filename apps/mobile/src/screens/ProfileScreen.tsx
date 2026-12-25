@@ -220,11 +220,8 @@ export function ProfileScreen(): React.ReactElement {
               </Text>
 
               <Box style={styles.statGrid}>
-                <StatItem label="Total Matches" value={stats?.matchesPlayed || 0} icon="gamepad-variant" />
-                <StatItem label="Victories" value={stats?.wins || 0} icon="trophy" color={Theme.semanticColors.faction.town.primary} />
                 <StatItem label="Defeats" value={(stats?.matchesPlayed || 0) - (stats?.wins || 0)} icon="skull" color={Theme.semanticColors.faction.mafia.primary} />
                 <StatItem label="Draws" value={stats?.draws || 0} icon="balance" color="brandPrimary" />
-                <StatItem label="Win Rate" value={getWinRate()} icon="chart-line" color="brandPrimary" />
                 <StatItem label="Favorite Role" value={getMostPlayedRole()} icon="account" color={Theme.semanticColors.faction.neutral.primary} />
                 <StatItem label="Titles Earned" value={stats?.titles?.length || 0} icon="star" color="brandPrimary" />
                 <StatItem label="Roles Mastered" value={Object.keys(stats?.roleStats || {}).length} icon="book-open" color={Theme.semanticColors.faction.town.primary} />

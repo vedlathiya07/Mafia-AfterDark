@@ -5,7 +5,7 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import { Alert, BackHandler, Modal, StyleSheet, TouchableOpacity, View } from 'react-native';
-import { useNavigation } from '@react-navigation/native';
+import { useIsFocused, useNavigation } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import Svg, { Defs, LinearGradient, Stop, Rect } from 'react-native-svg';
@@ -33,6 +33,7 @@ import { ChatChannel, NightActionType } from '@mafia-after-dark/shared';
 
 export function GameplayScreen(): React.ReactElement {
   const navigation = useNavigation<any>();
+  const isFocused = useIsFocused();
   const insets = useSafeAreaInsets();
   const reducedMotion = useProfileStore((s) => s.audioSettings?.reducedMotion ?? false);
 
@@ -357,7 +358,7 @@ export function GameplayScreen(): React.ReactElement {
         <AtmosphericVfx
           variant={currentPhase === 'night' ? 'rain' : 'motes'}
           height={280}
-          paused={reducedMotion}
+          paused={!isFocused || reducedMotion}
         />
       </View>
 
