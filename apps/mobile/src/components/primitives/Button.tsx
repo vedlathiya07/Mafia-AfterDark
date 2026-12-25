@@ -52,9 +52,9 @@ const getButtonStyles = ({
     primary: {
       bg: theme.semanticColors.brandPrimary,
       bgPressed: theme.semanticColors.brandHighlight,
-      bgDisabled: theme.semanticColors.brandDisabled,
+      bgDisabled: theme.semanticColors.surfaceHigh,
       text: theme.semanticColors.textInverse,
-      textDisabled: theme.semanticColors.textDisabled,
+      textDisabled: theme.semanticColors.textMuted,
       border: 'transparent',
     },
     secondary: {
@@ -171,7 +171,10 @@ const getButtonStyles = ({
     ? {
         bg: variantColors.bgDisabled,
         text: variantColors.textDisabled,
-        border: variant === 'outline' ? theme.semanticColors.borderDefault : 'transparent',
+        border:
+          variant === 'outline' || variant === 'primary'
+            ? theme.semanticColors.borderDefault
+            : 'transparent',
       }
     : loading
     ? {
@@ -190,7 +193,10 @@ const getButtonStyles = ({
     paddingHorizontal: sizeTokens.paddingHorizontal,
     borderRadius: sizeTokens.borderRadius,
     backgroundColor: colors.bg,
-    borderWidth: variant === 'outline' || variant === 'ghost' ? theme.borderWidth.default : 0,
+    borderWidth:
+      variant === 'outline' || variant === 'ghost' || (variant === 'primary' && disabled)
+        ? theme.borderWidth.thin
+        : 0,
     borderColor: colors.border,
     flexDirection: 'row',
     alignItems: 'center',
@@ -198,7 +204,7 @@ const getButtonStyles = ({
     gap: sizeTokens.gap,
     width: fullWidth ? '100%' : undefined,
     minWidth: theme.widths.buttonMin,
-    opacity: disabled || loading ? 0.7 : 1,
+    opacity: disabled ? 0.82 : loading ? 0.8 : 1,
   };
 
   const textStyle: TextStyle = {
@@ -311,7 +317,7 @@ export const Button = forwardRef<TouchableOpacity, ButtonProps>(
             style={{ marginRight: sizeTokens.gap }}
           />
         ) : icon ? (
-          <Box style={{ width: sizeTokens.iconSize, height: sizeTokens.iconSize }}>
+          <Box align="center" justify="center" style={{ width: sizeTokens.iconSize, height: sizeTokens.iconSize }}>
             {icon}
           </Box>
         ) : null}
@@ -325,7 +331,7 @@ export const Button = forwardRef<TouchableOpacity, ButtonProps>(
           </Text>
         ) : null}
         {trailingIcon && !loading ? (
-          <Box style={{ width: sizeTokens.iconSize, height: sizeTokens.iconSize }}>
+          <Box align="center" justify="center" style={{ width: sizeTokens.iconSize, height: sizeTokens.iconSize }}>
             {trailingIcon}
           </Box>
         ) : null}
@@ -333,7 +339,7 @@ export const Button = forwardRef<TouchableOpacity, ButtonProps>(
     );
 
     return (
-      <Animated.View style={animatedStyle}>
+      <Animated.View style={[animatedStyle, fullWidth ? { width: '100%' } : undefined]}>
         <TouchableOpacity
           ref={ref}
           style={[containerStyle, style]}

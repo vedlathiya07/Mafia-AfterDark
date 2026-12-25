@@ -1,18 +1,26 @@
 /**
  * Mafia: After Dark - Onboarding Screen
- * Atmospheric player identity setup: language, alias, and named cosmetic avatar.
+ * Focused first-launch identity setup: name, suggested avatar (with optional picker),
+ * compact language selector, Continue, and Guest option.
  */
 
 import React, { useState } from 'react';
-import { View, Keyboard, TouchableOpacity, StyleSheet } from 'react-native';
+import {
+  View,
+  Keyboard,
+  TouchableOpacity,
+  Modal,
+  Pressable,
+  StyleSheet,
+} from 'react-native';
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
   withTiming,
 } from 'react-native-reanimated';
-import { useNavigation } from '@react-navigation/native';
-import { Text, Input, Button, Icon, ScreenContainer } from '../components/primitives';
+import { Text, Input, Button, Icon, Avatar, ScreenContainer } from '../components/primitives';
 import { IconName } from '../components/primitives/Icon';
+import { NoirScene } from '../artwork';
 import { Theme, Easings } from '../theme';
 import { useProfileStore } from '../store/profileStore';
 import { markColdSplashPlayed } from './SplashScreen';
@@ -51,12 +59,12 @@ const LANGUAGES: Array<{ code: SupportedLanguage; nativeName: string }> = [
 ];
 
 export function OnboardingScreen(): React.ReactElement {
-  const navigation = useNavigation();
   const { initializeProfile, updateLanguage } = useProfileStore();
   const [nickname, setNickname] = useState('');
   const [avatarIndex, setAvatarIndex] = useState(0);
   const [language, setLanguage] = useState<SupportedLanguage>('en');
   const [error, setError] = useState('');
+  const [avatarSheetOpen, setAvatarSheetOpen] = useState(false);
 
   const contentOpacity = useSharedValue(1);
   const animatedStyle = useAnimatedStyle(() => ({
@@ -81,6 +89,7 @@ export function OnboardingScreen(): React.ReactElement {
 
   const handleAvatarSelect = (idx: number) => {
     setAvatarIndex(idx);
+    setAvatarSheetOpen(false);
     triggerHaptic('selection');
     audioService.playSfx(SOUND_KEYS.SELECT).catch(() => {});
   };
@@ -89,19 +98,18 @@ export function OnboardingScreen(): React.ReactElement {
     Keyboard.dismiss();
     const finalName = (nameOverride ?? nickname).trim();
     if (finalName.length < 2 || finalName.length > 20) {
-      setError('Nickname must be between 2 and 20 characters');
+      setError('Enter a name between 2 and 20 characters');
       return;
     }
     setError('');
     triggerHaptic('impactMedium');
     contentOpacity.value = withTiming(0.85, { duration: 120, easing: Easings.smoothOut });
     markColdSplashPlayed();
-    initializeProfile(finalName, selectedAvatar.icon);
+    initializeProfile(finalName, selectedAvatar.id);
     updateLanguage(language);
-    // AppNavigator automatically switches to the main stack once onboardingCompleted persists
   };
 
-  const handleSkip = () => {
+  const handleGuest = () => {
     const fallbackName =
       nickname.trim().length >= 2
         ? nickname.trim()
@@ -110,36 +118,28 @@ export function OnboardingScreen(): React.ReactElement {
   };
 
   return (
-    <ScreenContainer edges={['top', 'bottom']} scroll>
-      <Animated.View style={animatedStyle}>
-        {/* Header */}
-        <View style={styles.headerRow}>
-          <View style={{ flex: 1 }}>
-            <Text variant="labelSmall" style={styles.eyebrow}>
-              Welcome
+    <ScreenContainer edges={['top', 'bottom']} scroll horizontalPadding={Theme.spacing.xl}>
+      <Animated.View style={[styles.root, animatedStyle]}>
+        {/* Compact Noir Identity */}
+        <View style={styles.identityBanner}>
+          <NoirScene variant="city-skyline" height={112} />
+          <View style={styles.identityOverlay}>
+            <Text variant="labelXSmall" style={styles.eyebrow}>
+              SECRET SOCIETY
             </Text>
-            <Text variant="screenTitleSmall" style={styles.title}>
-              Create Your Identity
+            <Text variant="screenTitle" style={styles.brandTitle}>
+              Mafia: After Dark
             </Text>
+            <View style={styles.goldRule} />
           </View>
-          <TouchableOpacity
-            onPress={handleSkip}
-            hitSlop={12}
-            accessibilityRole="button"
-            accessibilityLabel="Skip setup"
-          >
-            <Text variant="bodySmall" style={styles.skipText}>
-              Skip
-            </Text>
-          </TouchableOpacity>
         </View>
 
-        {/* Language Selection */}
+        {/* Compact Language Selector */}
         <View style={styles.section}>
           <Text variant="labelSmall" style={styles.sectionLabel}>
             Language
           </Text>
-          <View style={styles.languageRowWrap}>
+          <View style={styles.languageRow}>
             {LANGUAGES.map((lang) => {
               const selected = language === lang.code;
               return (
@@ -148,13 +148,16 @@ export function OnboardingScreen(): React.ReactElement {
                   style={[styles.languageOption, selected && styles.languageOptionSelected]}
                   onPress={() => handleLanguageSelect(lang.code)}
                   activeOpacity={0.75}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected }}
+                  testID={`onboarding-lang-${lang.code}`}
                 >
                   <Text
                     variant="bodySmall"
                     style={{
                       color: selected
                         ? Theme.semanticColors.brandPrimary
-                        : Theme.semanticColors.textPrimary,
+                        : Theme.semanticColors.textSecondary,
                       fontWeight: selected ? '600' : '400',
                     }}
                   >
@@ -166,11 +169,11 @@ export function OnboardingScreen(): React.ReactElement {
           </View>
         </View>
 
-        {/* Nickname */}
+        {/* Display Name */}
         <View style={styles.section}>
           <Input
-            label="Player Name"
-            placeholder="Enter your table nickname"
+            label="Your Name"
+            placeholder="How friends will see you"
             value={nickname}
             onChangeText={(text) => {
               setNickname(text);
@@ -178,175 +181,276 @@ export function OnboardingScreen(): React.ReactElement {
             }}
             maxLength={20}
             error={error || undefined}
+            testID="onboarding-name-input"
           />
         </View>
 
-        {/* Avatar Selection */}
+        {/* Suggested Avatar (compact, optional change) */}
         <View style={styles.section}>
           <Text variant="labelSmall" style={styles.sectionLabel}>
-            Choose Your Avatar
+            Table Avatar
           </Text>
-          <Text variant="bodyXSmall" style={styles.avatarHelper}>
-            Your avatar represents you in multiplayer rooms. It does not affect your assigned gameplay role.
-          </Text>
-
-          {/* Selected Avatar Preview */}
-          <View style={styles.previewBanner}>
-            <View style={styles.previewIconBox}>
-              <Icon name={selectedAvatar.icon} size={24} color="brandPrimary" />
-            </View>
+          <View style={styles.avatarRow}>
+            <Avatar
+              size="lg"
+              avatar={selectedAvatar.id}
+              initials={(nickname.trim() || selectedAvatar.name).slice(0, 2)}
+            />
             <View style={{ flex: 1 }}>
-              <Text variant="body" style={{ color: Theme.semanticColors.textPrimary, fontWeight: '600' }}>
+              <Text variant="body" style={styles.avatarName}>
                 {selectedAvatar.name}
               </Text>
-              <Text variant="bodyXSmall" style={{ color: Theme.semanticColors.textMuted }}>
+              <Text variant="bodyXSmall" style={styles.avatarTagline}>
                 {selectedAvatar.tagline}
               </Text>
             </View>
-          </View>
-
-          <View style={styles.avatarGrid}>
-            {COSMETIC_AVATARS.map((item, idx) => {
-              const selected = avatarIndex === idx;
-              return (
-                <TouchableOpacity
-                  key={item.id}
-                  style={[styles.avatarCell, selected && styles.avatarCellSelected]}
-                  onPress={() => handleAvatarSelect(idx)}
-                  activeOpacity={0.75}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Select avatar ${item.name}`}
-                  accessibilityState={{ selected }}
-                >
-                  <Icon
-                    name={item.icon}
-                    size={22}
-                    color={selected ? 'brandPrimary' : 'textSecondary'}
-                  />
-                  <Text
-                    variant="labelXSmall"
-                    numberOfLines={1}
-                    style={{
-                      marginTop: 6,
-                      color: selected
-                        ? Theme.semanticColors.brandPrimary
-                        : Theme.semanticColors.textSecondary,
-                      fontWeight: selected ? '600' : '400',
-                    }}
-                  >
-                    {item.name}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
+            <Button
+              variant="secondary"
+              size="sm"
+              label="Change Avatar"
+              onPress={() => setAvatarSheetOpen(true)}
+              testID="onboarding-change-avatar-btn"
+            />
           </View>
         </View>
 
-        <View style={styles.footer}>
+        {/* Primary Continue + Guest Option */}
+        <View style={styles.actions}>
           <Button
             variant="primary"
             size="lg"
             fullWidth
-            label="Enter Mafia: After Dark"
+            label="Continue"
             onPress={() => completeOnboarding()}
+            testID="onboarding-continue-btn"
           />
+          <TouchableOpacity
+            onPress={handleGuest}
+            style={styles.guestButton}
+            accessibilityRole="button"
+            accessibilityLabel="Continue as Guest"
+            testID="onboarding-guest-btn"
+          >
+            <Text variant="bodySmall" style={styles.guestText}>
+              Continue as Guest
+            </Text>
+          </TouchableOpacity>
         </View>
       </Animated.View>
+
+      {/* Optional Avatar Picker Modal */}
+      <Modal
+        visible={avatarSheetOpen}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setAvatarSheetOpen(false)}
+      >
+        <Pressable
+          style={styles.modalBackdrop}
+          onPress={() => setAvatarSheetOpen(false)}
+        >
+          <Pressable style={styles.modalSheet} onPress={() => {}}>
+            <View style={styles.modalHeader}>
+              <View style={{ flex: 1 }}>
+                <Text variant="sectionHeading" style={styles.modalTitle}>
+                  Choose Avatar
+                </Text>
+                <Text variant="bodyXSmall" style={styles.modalSubtitle}>
+                  Avatars are cosmetic only. Roles are dealt secretly each match.
+                </Text>
+              </View>
+              <TouchableOpacity
+                onPress={() => setAvatarSheetOpen(false)}
+                hitSlop={12}
+                accessibilityRole="button"
+                accessibilityLabel="Close avatar picker"
+              >
+                <Icon name="close" size="lg" color="textSecondary" />
+              </TouchableOpacity>
+            </View>
+
+            <View style={styles.avatarGrid}>
+              {COSMETIC_AVATARS.map((item, idx) => {
+                const selected = idx === avatarIndex;
+                return (
+                  <TouchableOpacity
+                    key={item.id}
+                    style={[styles.avatarTile, selected && styles.avatarTileSelected]}
+                    onPress={() => handleAvatarSelect(idx)}
+                    activeOpacity={0.75}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected }}
+                  >
+                    <Icon
+                      name={item.icon}
+                      size="lg"
+                      color={selected ? 'brandPrimary' : 'textSecondary'}
+                    />
+                    <Text
+                      variant="labelXSmall"
+                      style={{
+                        color: selected
+                          ? Theme.semanticColors.brandPrimary
+                          : Theme.semanticColors.textSecondary,
+                        marginTop: 4,
+                      }}
+                      numberOfLines={1}
+                    >
+                      {item.name}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          </Pressable>
+        </Pressable>
+      </Modal>
     </ScreenContainer>
   );
 }
 
 const styles = StyleSheet.create({
-  headerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+  root: {
+    flex: 1,
+    paddingBottom: Theme.spacing.lg,
+  },
+  identityBanner: {
+    position: 'relative',
+    borderRadius: Theme.borderRadius.lg,
+    overflow: 'hidden',
+    borderWidth: Theme.borderWidth.hairline,
+    borderColor: Theme.semanticColors.borderDefault,
     marginBottom: Theme.spacing.xl,
+  },
+  identityOverlay: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    justifyContent: 'center',
+    paddingHorizontal: Theme.spacing.lg,
+    backgroundColor: 'rgba(11, 13, 17, 0.55)',
   },
   eyebrow: {
     color: Theme.semanticColors.brandPrimary,
-    marginBottom: 2,
+    letterSpacing: 1.8,
+    marginBottom: Theme.spacing.xs,
   },
-  title: {
+  brandTitle: {
     color: Theme.semanticColors.textPrimary,
   },
-  skipText: {
-    color: Theme.semanticColors.textSecondary,
+  goldRule: {
+    width: 40,
+    height: 1.5,
+    backgroundColor: Theme.semanticColors.brandPrimary,
+    marginTop: Theme.spacing.sm,
   },
   section: {
     marginBottom: Theme.spacing.xl,
   },
   sectionLabel: {
-    color: Theme.semanticColors.textSecondary,
-    marginBottom: Theme.spacing.xs,
-  },
-  avatarHelper: {
     color: Theme.semanticColors.textMuted,
-    marginBottom: Theme.spacing.md,
-    lineHeight: 18,
+    marginBottom: Theme.spacing.sm,
+    textTransform: 'uppercase',
+    letterSpacing: 1,
   },
-  languageRowWrap: {
+  languageRow: {
     flexDirection: 'row',
     gap: Theme.spacing.sm,
-    marginTop: Theme.spacing.xs,
   },
   languageOption: {
     flex: 1,
-    minHeight: 44,
-    alignItems: 'center',
-    justifyContent: 'center',
+    minHeight: 48,
     borderRadius: Theme.borderRadius.md,
     borderWidth: Theme.borderWidth.thin,
-    borderColor: Theme.semanticColors.borderSubtle,
+    borderColor: Theme.semanticColors.borderDefault,
     backgroundColor: Theme.semanticColors.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: Theme.spacing.sm,
   },
   languageOptionSelected: {
     borderColor: Theme.semanticColors.brandPrimary,
-    backgroundColor: Theme.semanticColors.brandPrimary + '1A',
+    backgroundColor: Theme.colors.goldTransparent,
   },
-  previewBanner: {
+  avatarRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: Theme.spacing.md,
     padding: Theme.spacing.md,
     borderRadius: Theme.borderRadius.md,
-    backgroundColor: Theme.semanticColors.surface,
-    borderWidth: Theme.borderWidth.hairline,
+    borderWidth: Theme.borderWidth.thin,
     borderColor: Theme.semanticColors.borderDefault,
-    marginBottom: Theme.spacing.md,
+    backgroundColor: Theme.semanticColors.surface,
   },
-  previewIconBox: {
-    width: 44,
-    height: 44,
-    borderRadius: Theme.borderRadius.md,
-    backgroundColor: Theme.semanticColors.brandPrimary + '1F',
+  avatarName: {
+    color: Theme.semanticColors.textPrimary,
+    fontWeight: '600',
+  },
+  avatarTagline: {
+    color: Theme.semanticColors.textTertiary,
+    marginTop: 2,
+  },
+  actions: {
+    marginTop: Theme.spacing.md,
+    gap: Theme.spacing.md,
+  },
+  guestButton: {
+    minHeight: 48,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  guestText: {
+    color: Theme.semanticColors.textSecondary,
+    textDecorationLine: 'underline',
+  },
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.72)',
+    justifyContent: 'flex-end',
+  },
+  modalSheet: {
+    backgroundColor: Theme.semanticColors.surface,
+    borderTopLeftRadius: Theme.borderRadius.xl,
+    borderTopRightRadius: Theme.borderRadius.xl,
+    borderTopWidth: Theme.borderWidth.thin,
+    borderColor: Theme.semanticColors.borderDefault,
+    padding: Theme.spacing.xl,
+    paddingBottom: Theme.spacing.xxxl,
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    marginBottom: Theme.spacing.lg,
+    gap: Theme.spacing.md,
+  },
+  modalTitle: {
+    color: Theme.semanticColors.textPrimary,
+  },
+  modalSubtitle: {
+    color: Theme.semanticColors.textTertiary,
+    marginTop: 4,
   },
   avatarGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: Theme.spacing.sm,
   },
-  avatarCell: {
-    width: '31.5%',
+  avatarTile: {
+    width: '31%',
     minHeight: 72,
-    paddingVertical: Theme.spacing.sm,
-    paddingHorizontal: Theme.spacing.xs,
     borderRadius: Theme.borderRadius.md,
-    backgroundColor: Theme.semanticColors.surface,
     borderWidth: Theme.borderWidth.thin,
-    borderColor: Theme.semanticColors.borderSubtle,
+    borderColor: Theme.semanticColors.borderDefault,
+    backgroundColor: Theme.semanticColors.surfaceElevated,
     alignItems: 'center',
     justifyContent: 'center',
+    padding: Theme.spacing.sm,
   },
-  avatarCellSelected: {
+  avatarTileSelected: {
     borderColor: Theme.semanticColors.brandPrimary,
-    backgroundColor: Theme.semanticColors.brandPrimary + '1A',
-  },
-  footer: {
-    marginTop: Theme.spacing.sm,
-    marginBottom: Theme.spacing.lg,
+    backgroundColor: Theme.colors.goldTransparent,
   },
 });
 

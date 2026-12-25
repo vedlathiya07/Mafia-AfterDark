@@ -220,14 +220,13 @@ export function ResultsScreen(): React.ReactElement {
   };
 
   const handleFullRevealToggle = () => {
-    setShowFullReveal(!showFullReveal);
-    if (showFullReveal) {
-      revealPanelTranslateY.value = withTiming(300, { duration: 300, easing: Easings.smoothIn });
-      overlayOpacity.value = withTiming(0, { duration: 300, easing: Easings.smoothIn });
-    } else {
-      overlayOpacity.value = withTiming(0.7, { duration: 300, easing: Easings.smoothOut });
-      revealPanelTranslateY.value = withSpring(0, { damping: 20, stiffness: 180 });
-    }
+    setShowFullReveal((prev) => !prev);
+  };
+
+  const handleClosePlayerReveal = () => {
+    setSelectedPlayer(null);
+    revealPanelTranslateY.value = withTiming(300, { duration: 250, easing: Easings.smoothIn });
+    overlayOpacity.value = withTiming(0, { duration: 250, easing: Easings.smoothIn });
   };
 
   const handlePlayerPress = (playerId: string) => {
@@ -341,13 +340,13 @@ export function ResultsScreen(): React.ReactElement {
           </Animated.View>
 
           {/* Match stats */}
-          <Animated.View style={animatedStatsStyle}>
+          <Animated.View style={[animatedStatsStyle, { width: '100%' }]}>
             <Box style={styles.statsContainer}>
               <Box style={styles.statItem}>
                 <Text variant="numericLarge" style={{ color: victoryColor }}>
                   {gameState?.round || 1}
                 </Text>
-                <Text variant="labelSmall" style={{ color: Theme.semanticColors.textMuted, textTransform: 'uppercase' }}>
+                <Text variant="labelXSmall" style={{ color: Theme.semanticColors.textMuted, textTransform: 'uppercase', textAlign: 'center' }}>
                   Rounds
                 </Text>
               </Box>
@@ -355,24 +354,24 @@ export function ResultsScreen(): React.ReactElement {
                 <Text variant="numericLarge" style={{ color: Theme.semanticColors.textPrimary }}>
                   {getAllPlayers().filter(p => !p.alive).length}
                 </Text>
-                <Text variant="labelSmall" style={{ color: Theme.semanticColors.textMuted, textTransform: 'uppercase' }}>
+                <Text variant="labelXSmall" style={{ color: Theme.semanticColors.textMuted, textTransform: 'uppercase', textAlign: 'center' }}>
                   Eliminated
                 </Text>
               </Box>
               <Box style={styles.statItem}>
-                <Text variant="numericLarge" style={{ color: Theme.semanticColors.faction.town.primary }}>
+                <Text variant="numericLarge" style={{ color: Theme.semanticColors.faction.town.light }}>
                   {getAllPlayers().filter(p => p.faction === 'town' && p.alive).length}
                 </Text>
-                <Text variant="labelSmall" style={{ color: Theme.semanticColors.textMuted, textTransform: 'uppercase' }}>
-                  Town Survived
+                <Text variant="labelXSmall" style={{ color: Theme.semanticColors.textMuted, textTransform: 'uppercase', textAlign: 'center' }}>
+                  Town Alive
                 </Text>
               </Box>
               <Box style={styles.statItem}>
-                <Text variant="numericLarge" style={{ color: Theme.semanticColors.faction.mafia.primary }}>
+                <Text variant="numericLarge" style={{ color: Theme.semanticColors.faction.mafia.light }}>
                   {getAllPlayers().filter(p => p.faction === 'mafia' && p.alive).length}
                 </Text>
-                <Text variant="labelSmall" style={{ color: Theme.semanticColors.textMuted, textTransform: 'uppercase' }}>
-                  Mafia Survived
+                <Text variant="labelXSmall" style={{ color: Theme.semanticColors.textMuted, textTransform: 'uppercase', textAlign: 'center' }}>
+                  Mafia Alive
                 </Text>
               </Box>
             </Box>
@@ -456,120 +455,128 @@ export function ResultsScreen(): React.ReactElement {
                 />
               </Box>
 
-              <ScrollView horizontal={false} showsVerticalScrollIndicator={false}>
-                <Box style={{ gap: Theme.spacing.sm }}>
-                  {getAllPlayers()
-                    .sort((a, b) => {
-                      // Sort by faction: Town, Mafia, Neutral
-                      const factionOrder: Record<Faction, number> = { town: 0, mafia: 1, neutral: 2 };
-                      return (factionOrder[a.faction] || 3) - (factionOrder[b.faction] || 3);
-                    })
-                    .map((player, index) => (
-                      <TouchableOpacity
-                        key={player.id}
-                        onPress={() => handlePlayerPress(player.id)}
-                        style={{
-                          flexDirection: 'row',
-                          alignItems: 'center',
-                          padding: Theme.spacing.md,
-                          backgroundColor: Theme.semanticColors.surface,
-                          borderRadius: Theme.borderRadius.lg,
-                          borderWidth: Theme.borderWidth.thin,
-                          borderColor: getFactionColor(player.faction) + '40',
-                        }}
-                      >
-                        <Avatar
-                          size="md"
-                          avatar={player.avatar as any}
-                          initials={player.initials}
-                          faction={player.faction}
-                          status={player.alive ? 'alive' : 'eliminated'}
-                        />
-                        <Box style={{ flex: 1, marginLeft: Theme.spacing.md }}>
-                          <Box style={{ flexDirection: 'row', alignItems: 'center', gap: Theme.spacing.sm, flexWrap: 'wrap' }}>
-                            <Text variant="body" style={{ color: Theme.semanticColors.textPrimary }}>
-                              {player.nickname}
-                            </Text>
-                            {showFullReveal && (
-                              <>
-                                <Box
-                                  style={{
-                                    paddingHorizontal: Theme.spacing.sm,
-                                    paddingVertical: 2,
-                                    backgroundColor: getFactionColor(player.faction) + '20',
-                                    borderRadius: Theme.borderRadius.xs,
-                                    borderWidth: Theme.borderWidth.hairline,
-                                    borderColor: getFactionColor(player.faction),
-                                  }}
-                                >
-                                  <Text variant="labelXSmall" style={{ color: getFactionColor(player.faction), fontWeight: '600', textTransform: 'uppercase' }}>
-                                    {getFactionLabel(player.faction)}
-                                  </Text>
-                                </Box>
-                                <Box
-                                  style={{
-                                    paddingHorizontal: Theme.spacing.sm,
-                                    paddingVertical: 2,
-                                    backgroundColor: getFactionColor(player.faction) + '20',
-                                    borderRadius: Theme.borderRadius.xs,
-                                    borderWidth: Theme.borderWidth.hairline,
-                                    borderColor: getFactionColor(player.faction),
-                                  }}
-                                >
-                                  <Text variant="labelXSmall" style={{ color: getFactionColor(player.faction), fontWeight: '600' }}>
-                                    {getRoleLabel(player.role)}
-                                  </Text>
-                                </Box>
-                              </>
-                            )}
-                            {!showFullReveal && (
-                              <Icon name="chevron-right" size="md" color="textMuted" />
-                            )}
-                          </Box>
-                          {getPlayerPersonalVictory(player.id) && (
-                            <Icon name="trophy" size="md" color="brandPrimary" />
+              <Box style={{ gap: Theme.spacing.sm }}>
+                {getAllPlayers()
+                  .sort((a, b) => {
+                    // Sort by faction: Town, Mafia, Neutral
+                    const factionOrder: Record<Faction, number> = { town: 0, mafia: 1, neutral: 2 };
+                    return (factionOrder[a.faction] || 3) - (factionOrder[b.faction] || 3);
+                  })
+                  .map((player) => (
+                    <TouchableOpacity
+                      key={player.id}
+                      onPress={() => handlePlayerPress(player.id)}
+                      style={{
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        padding: Theme.spacing.md,
+                        backgroundColor: Theme.semanticColors.surface,
+                        borderRadius: Theme.borderRadius.lg,
+                        borderWidth: Theme.borderWidth.thin,
+                        borderColor: getFactionColor(player.faction) + '40',
+                      }}
+                    >
+                      <Avatar
+                        size="md"
+                        avatar={player.avatar}
+                        initials={player.initials}
+                        faction={player.faction}
+                        status={player.alive ? 'alive' : 'eliminated'}
+                      />
+                      <Box style={{ flex: 1, marginLeft: Theme.spacing.md }}>
+                        <Box style={{ flexDirection: 'row', alignItems: 'center', gap: Theme.spacing.sm, flexWrap: 'wrap' }}>
+                          <Text variant="body" style={{ color: Theme.semanticColors.textPrimary }}>
+                            {player.nickname}
+                          </Text>
+                          {showFullReveal && (
+                            <>
+                              <Box
+                                style={{
+                                  paddingHorizontal: Theme.spacing.sm,
+                                  paddingVertical: 2,
+                                  backgroundColor: getFactionColor(player.faction) + '20',
+                                  borderRadius: Theme.borderRadius.xs,
+                                  borderWidth: Theme.borderWidth.hairline,
+                                  borderColor: getFactionColor(player.faction),
+                                }}
+                              >
+                                <Text variant="labelXSmall" style={{ color: getFactionColor(player.faction), fontWeight: '600', textTransform: 'uppercase' }}>
+                                  {getFactionLabel(player.faction)}
+                                </Text>
+                              </Box>
+                              <Box
+                                style={{
+                                  paddingHorizontal: Theme.spacing.sm,
+                                  paddingVertical: 2,
+                                  backgroundColor: getFactionColor(player.faction) + '20',
+                                  borderRadius: Theme.borderRadius.xs,
+                                  borderWidth: Theme.borderWidth.hairline,
+                                  borderColor: getFactionColor(player.faction),
+                                }}
+                              >
+                                <Text variant="labelXSmall" style={{ color: getFactionColor(player.faction), fontWeight: '600' }}>
+                                  {getRoleLabel(player.role)}
+                                </Text>
+                              </Box>
+                            </>
+                          )}
+                          {!showFullReveal && (
+                            <Icon name="chevron-right" size="md" color="textMuted" />
                           )}
                         </Box>
-                      </TouchableOpacity>
-                    ))}
-                </Box>
-              </ScrollView>
+                        {getPlayerPersonalVictory(player.id) && (
+                          <Icon name="trophy" size="md" color="brandPrimary" />
+                        )}
+                      </Box>
+                    </TouchableOpacity>
+                  ))}
+              </Box>
             </Box>
           </Animated.View>
 
-          {/* Action buttons */}
-          <Animated.View style={animatedButtonsStyle}>
-            <Box style={styles.buttonContainer}>
-              <Button
-                variant="primary"
-                size="xl"
-                fullWidth
-                label="Rematch"
-                icon={<Icon name="replay" size="lg" />}
-                onPress={handleRematch}
-              />
-              <Button
-                variant="secondary"
-                size="lg"
-                fullWidth
-                label="Return to Lobby"
-                icon={<Icon name="home" size="lg" />}
-                onPress={handleLobby}
-              />
-            </Box>
-          </Animated.View>
-
-          {/* Version info */}
-          <Box style={{ marginTop: Theme.spacing.xxl, alignItems: 'center' }}>
-            <Text variant="labelXSmall" style={{ color: Theme.semanticColors.textMuted }}>
-              Mafia: After Dark v1.0.8-qa
-            </Text>
-          </Box>
         </ScrollView>
 
+      {/* Persistent safe-area-aware footer */}
+      <Animated.View style={[animatedButtonsStyle, styles.footer]}>
+        <Button
+          variant="primary"
+          size="lg"
+          fullWidth
+          label="Play Again"
+          icon={<Icon name="replay" size="md" color="textInverse" />}
+          onPress={handleRematch}
+          testID="results-rematch-btn"
+        />
+        <Button
+          variant="secondary"
+          size="md"
+          fullWidth
+          label="Return to Lobby"
+          icon={<Icon name="home" size="md" color="textPrimary" />}
+          onPress={handleLobby}
+          testID="results-lobby-btn"
+        />
+      </Animated.View>
+
       {/* Full reveal overlay */}
-      <Animated.View style={[animatedOverlayStyle, styles.overlay, { opacity: overlayOpacity.value }]} />
-      <Animated.View style={[animatedRevealPanelStyle, styles.revealPanel]}>
+      <Animated.View
+        pointerEvents={selectedPlayer ? 'auto' : 'none'}
+        style={[animatedOverlayStyle, styles.overlay]}
+      >
+        <TouchableOpacity
+          style={StyleSheet.absoluteFill}
+          activeOpacity={1}
+          onPress={() => {
+            setSelectedPlayer(null);
+            revealPanelTranslateY.value = withTiming(300, { duration: 250, easing: Easings.smoothIn });
+            overlayOpacity.value = withTiming(0, { duration: 250, easing: Easings.smoothIn });
+          }}
+        />
+      </Animated.View>
+      <Animated.View
+        pointerEvents={selectedPlayer ? 'auto' : 'none'}
+        style={[animatedRevealPanelStyle, styles.revealPanel]}
+      >
         {selectedPlayer && renderFullReveal(selectedPlayer)}
       </Animated.View>
     </View>
@@ -585,7 +592,7 @@ export function ResultsScreen(): React.ReactElement {
           <Text variant="sectionHeading" style={{ color: Theme.semanticColors.textPrimary }}>
             {player.nickname}
           </Text>
-          <TouchableOpacity onPress={handleFullRevealToggle}>
+          <TouchableOpacity onPress={handleClosePlayerReveal} hitSlop={12}>
             <Icon name="close" size="xl" color="textSecondary" />
           </TouchableOpacity>
         </Box>
@@ -674,15 +681,28 @@ const styles = StyleSheet.create({
   },
   statsContainer: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'center',
-    gap: Theme.spacing.lg,
-    marginHorizontal: Theme.spacing.lg,
+    justifyContent: 'space-between',
+    gap: Theme.spacing.sm,
     width: '100%',
+    paddingVertical: Theme.spacing.md,
+    borderTopWidth: Theme.borderWidth.hairline,
+    borderBottomWidth: Theme.borderWidth.hairline,
+    borderColor: Theme.semanticColors.borderDefault,
+    marginTop: Theme.spacing.lg,
   },
   statItem: {
+    flex: 1,
     alignItems: 'center',
-    minWidth: 80,
+  },
+  footer: {
+    width: '100%',
+    paddingHorizontal: Theme.spacing.lg,
+    paddingTop: Theme.spacing.md,
+    paddingBottom: Theme.spacing.md,
+    gap: Theme.spacing.sm,
+    borderTopWidth: Theme.borderWidth.hairline,
+    borderTopColor: Theme.semanticColors.borderDefault,
+    backgroundColor: Theme.semanticColors.background,
   },
   buttonContainer: {
     width: '100%',

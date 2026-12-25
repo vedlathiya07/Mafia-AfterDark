@@ -1,10 +1,11 @@
 /**
  * Mafia: After Dark - Home Screen
- * Editorial noir entrance with atmospheric skyline, clear hierarchy, and direct actions
+ * Atmospheric noir entrance with compact identity bar, skyline hero,
+ * immediate Create/Join/Resume actions, and streamlined secondary links.
  */
 
 import React, { useEffect } from 'react';
-import { View, ScrollView, StatusBar, TouchableOpacity, StyleSheet } from 'react-native';
+import { View, TouchableOpacity, StyleSheet } from 'react-native';
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
@@ -13,7 +14,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useNavigation, useIsFocused } from '@react-navigation/native';
 import { useTranslation } from 'react-i18next';
-import { Box, Text, Button, Icon, ScreenContainer } from '../components/primitives';
+import { Text, Button, Icon, Avatar, ScreenContainer } from '../components/primitives';
 import { NoirScene, AtmosphericVfx } from '../artwork';
 import { Theme, Easings } from '../theme';
 import { useGameStore } from '../store/gameStore';
@@ -22,15 +23,16 @@ import { SessionStorage } from '../storage/MMKVStorage';
 import { socketService } from '../services/socketService';
 
 export function HomeScreen(): React.ReactElement {
-  const navigation = useNavigation();
+  const navigation = useNavigation<any>();
   const isFocused = useIsFocused();
   const { t } = useTranslation();
   const { profile } = useProfileStore();
+  const reducedMotion = useProfileStore((s) => s.audioSettings?.reducedMotion ?? false);
   const { currentRoom, currentPhase } = useGameStore();
 
-  const headerOpacity = useSharedValue(0);
-  const contentOpacity = useSharedValue(0);
-  const contentTranslateY = useSharedValue(16);
+  const headerOpacity = useSharedValue(reducedMotion ? 1 : 0);
+  const contentOpacity = useSharedValue(reducedMotion ? 1 : 0);
+  const contentTranslateY = useSharedValue(reducedMotion ? 0 : 12);
 
   const animatedHeaderStyle = useAnimatedStyle(() => ({
     opacity: headerOpacity.value,
@@ -42,10 +44,11 @@ export function HomeScreen(): React.ReactElement {
   }));
 
   useEffect(() => {
-    headerOpacity.value = withTiming(1, { duration: 400, easing: Easings.smoothOut });
-    contentOpacity.value = withDelay(120, withTiming(1, { duration: 420, easing: Easings.smoothOut }));
-    contentTranslateY.value = withDelay(120, withTiming(0, { duration: 420, easing: Easings.cinematic }));
-  }, []);
+    if (reducedMotion) return;
+    headerOpacity.value = withTiming(1, { duration: 320, easing: Easings.smoothOut });
+    contentOpacity.value = withDelay(90, withTiming(1, { duration: 340, easing: Easings.smoothOut }));
+    contentTranslateY.value = withDelay(90, withTiming(0, { duration: 340, easing: Easings.cinematic }));
+  }, [reducedMotion]);
 
   const savedSession = SessionStorage.getSession();
   const hasRecoverableSession = Boolean(
@@ -74,145 +77,186 @@ export function HomeScreen(): React.ReactElement {
 
   return (
     <ScreenContainer edges={['top']} scroll horizontalPadding={0} keyboardAvoiding={false}>
-        {/* Atmospheric full-width noir skyline with live Skia rain VFX */}
-        <Animated.View style={[styles.heroContainer, animatedHeaderStyle]}>
-          <NoirScene variant="city-skyline" height={240} />
-          <AtmosphericVfx variant="rain" height={240} paused={!isFocused} />
-          <View style={styles.heroOverlay}>
-            <Text variant="labelSmall" style={styles.editionLabel}>
-              {profile?.nickname ? `Welcome back, ${profile.nickname}` : 'Secret Society'}
-            </Text>
-            <Text variant="brandTitle" style={styles.wordmark}>
-              {t('app.name')}
-            </Text>
-            <View style={styles.goldRule} />
-            <Text variant="bodySmall" style={styles.tagline}>
-              {t('app.tagline')}
-            </Text>
-          </View>
-        </Animated.View>
+      {/* Top Bar: Compact Player Identity & Settings */}
+      <View style={styles.topBar}>
+        <TouchableOpacity
+          style={styles.identityButton}
+          onPress={() => navigation.navigate('ProfileTab')}
+          activeOpacity={0.75}
+          accessibilityRole="button"
+          accessibilityLabel="Open player profile"
+          testID="home-profile-btn"
+        >
+          <Avatar
+            size="sm"
+            avatar={profile?.avatar}
+            initials={profile?.initials || profile?.nickname?.slice(0, 2) || 'P'}
+          />
+          <Text variant="bodySmall" style={styles.identityName} numberOfLines={1}>
+            {profile?.nickname || 'Player'}
+          </Text>
+        </TouchableOpacity>
 
-        <Animated.View style={[styles.body, animatedContentStyle]}>
-          {/* Primary actions */}
-          <View style={styles.actions}>
-            <Button
-              variant="primary"
-              size="lg"
-              fullWidth
-              label={t('home.createRoom')}
-              icon={<Icon name="plus" size="md" color="textInverse" />}
-              onPress={() => navigation.navigate('CreateRoom')}
-            />
-            <Button
-              variant="secondary"
-              size="lg"
-              fullWidth
-              label={t('home.joinRoom')}
-              icon={<Icon name="login" size="md" color="ivory" />}
-              onPress={() => navigation.navigate('JoinRoom')}
-            />
-          </View>
+        <TouchableOpacity
+          style={styles.settingsButton}
+          onPress={() => navigation.navigate('SettingsTab')}
+          activeOpacity={0.75}
+          accessibilityRole="button"
+          accessibilityLabel="Open settings"
+          testID="home-settings-btn"
+        >
+          <Icon name="cog" size="md" color="textSecondary" />
+        </TouchableOpacity>
+      </View>
 
-          {/* Recoverable match banner (only when active) */}
-          {hasRecoverableSession && (
-            <TouchableOpacity
-              onPress={handleResumeMatch}
-              activeOpacity={0.75}
-              style={styles.resumeRow}
-              accessibilityRole="button"
-              accessibilityLabel="Resume active match"
-            >
-              <View style={styles.resumeLeft}>
-                <Icon name="refresh" size="md" color="brandPrimary" />
-                <View>
-                  <Text variant="body" style={styles.resumeTitle}>
-                    Resume Match
-                  </Text>
-                  <Text variant="labelSmall" style={styles.resumeMeta}>
-                    Room {currentRoom?.code || savedSession?.roomCode}
-                  </Text>
-                </View>
-              </View>
-              <Icon name="chevron-right" size="md" color="brandPrimary" />
-            </TouchableOpacity>
-          )}
+      {/* Hero: Atmospheric Midnight City Skyline */}
+      <Animated.View style={[styles.heroContainer, animatedHeaderStyle]}>
+        <NoirScene variant="city-skyline" height={200} />
+        <AtmosphericVfx variant="rain" height={200} paused={!isFocused} />
+        <View style={styles.heroOverlay}>
+          <Text variant="brandTitle" style={styles.wordmark}>
+            {t('app.name')}
+          </Text>
+          <View style={styles.goldRule} />
+          <Text variant="bodySmall" style={styles.tagline}>
+            {t('app.tagline')}
+          </Text>
+        </View>
+      </Animated.View>
 
-          {/* Editorial navigation list */}
-          <View style={styles.sectionHeader}>
-            <Text variant="labelSmall" style={styles.sectionLabel}>
-              Dossier & Rules
-            </Text>
-          </View>
+      {/* Primary & Secondary Actions */}
+      <Animated.View style={[styles.body, animatedContentStyle]}>
+        {hasRecoverableSession && (
+          <Button
+            variant="primary"
+            size="lg"
+            fullWidth
+            label={`Resume Match (${currentRoom?.code || savedSession?.roomCode})`}
+            icon={<Icon name="refresh" size="md" color="textInverse" />}
+            onPress={handleResumeMatch}
+            testID="home-resume-btn"
+          />
+        )}
 
-          <TouchableOpacity
-            style={styles.navRow}
-            onPress={() => navigation.navigate('RoleLibrary')}
-            activeOpacity={0.7}
-          >
-            <View style={styles.navRowLeft}>
-              <Icon name="book-open" size="md" color="textSecondary" />
-              <Text variant="body" style={styles.navRowTitle}>{t('home.roleLibrary')}</Text>
+        <View style={styles.actions}>
+          <Button
+            variant={hasRecoverableSession ? 'secondary' : 'primary'}
+            size="lg"
+            fullWidth
+            label={t('home.createRoom')}
+            icon={
+              <Icon
+                name="plus"
+                size="md"
+                color={hasRecoverableSession ? 'ivory' : 'textInverse'}
+              />
+            }
+            onPress={() => navigation.navigate('CreateRoom')}
+            testID="home-create-room-btn"
+          />
+          <Button
+            variant="secondary"
+            size="lg"
+            fullWidth
+            label={t('home.joinRoom')}
+            icon={<Icon name="login" size="md" color="ivory" />}
+            onPress={() => navigation.navigate('JoinRoom')}
+            testID="home-join-room-btn"
+          />
+        </View>
+
+        <View style={styles.sectionHeader}>
+          <Text variant="labelSmall" style={styles.sectionLabel}>
+            Learn & Prepare
+          </Text>
+        </View>
+
+        <TouchableOpacity
+          style={styles.navRow}
+          onPress={() => navigation.navigate('HowToPlay')}
+          activeOpacity={0.7}
+          testID="home-how-to-play-btn"
+        >
+          <View style={styles.navRowLeft}>
+            <Icon name="help-circle" size="md" color="brandPrimary" />
+            <View>
+              <Text variant="body" style={styles.navRowTitle}>
+                {t('home.howToPlay')}
+              </Text>
+              <Text variant="bodyXSmall" style={styles.navRowSub}>
+                Quick interactive guide for new players
+              </Text>
             </View>
-            <Icon name="chevron-right" size="sm" color="textMuted" />
-          </TouchableOpacity>
+          </View>
+          <Icon name="chevron-right" size="sm" color="textMuted" />
+        </TouchableOpacity>
 
-          <TouchableOpacity
-            style={styles.navRow}
-            onPress={() => navigation.navigate('HowToPlay')}
-            activeOpacity={0.7}
-          >
-            <View style={styles.navRowLeft}>
-              <Icon name="help-circle" size="md" color="textSecondary" />
-              <Text variant="body" style={styles.navRowTitle}>{t('home.howToPlay')}</Text>
+        <TouchableOpacity
+          style={[styles.navRow, styles.navRowLast]}
+          onPress={() => navigation.navigate('RoleLibrary')}
+          activeOpacity={0.7}
+          testID="home-role-library-btn"
+        >
+          <View style={styles.navRowLeft}>
+            <Icon name="book-open" size="md" color="textSecondary" />
+            <View>
+              <Text variant="body" style={styles.navRowTitle}>
+                {t('home.roleLibrary')}
+              </Text>
+              <Text variant="bodyXSmall" style={styles.navRowSub}>
+                All 11 roles, abilities, and win conditions
+              </Text>
             </View>
-            <Icon name="chevron-right" size="sm" color="textMuted" />
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={[styles.navRow, styles.navRowLast]}
-            onPress={() => navigation.navigate('Achievements')}
-            activeOpacity={0.7}
-          >
-            <View style={styles.navRowLeft}>
-              <Icon name="trophy-outline" size="md" color="textSecondary" />
-              <Text variant="body" style={styles.navRowTitle}>Achievements</Text>
-            </View>
-            <Icon name="chevron-right" size="sm" color="textMuted" />
-          </TouchableOpacity>
-        </Animated.View>
+          </View>
+          <Icon name="chevron-right" size="sm" color="textMuted" />
+        </TouchableOpacity>
+      </Animated.View>
     </ScreenContainer>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: Theme.semanticColors.background,
+  topBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: Theme.spacing.lg,
+    paddingVertical: Theme.spacing.sm,
   },
-  scroll: {
-    flex: 1,
+  identityButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Theme.spacing.sm,
+    minHeight: 48,
+    paddingRight: Theme.spacing.md,
+    maxWidth: '75%',
   },
-  scrollContent: {
-    paddingBottom: Theme.spacing.xxxl,
+  identityName: {
+    color: Theme.semanticColors.textPrimary,
+    fontWeight: '500',
+  },
+  settingsButton: {
+    width: 48,
+    height: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: Theme.borderRadius.md,
   },
   heroContainer: {
     position: 'relative',
     width: '100%',
-    height: 230,
-    justifyContent: 'flex-end',
+    height: 200,
+    overflow: 'hidden',
+    borderBottomWidth: Theme.borderWidth.hairline,
+    borderBottomColor: Theme.semanticColors.borderDefault,
   },
   heroOverlay: {
-    ...StyleSheet.absoluteFillObject,
-    justifyContent: 'flex-end',
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    right: 0,
     paddingHorizontal: Theme.spacing.xl,
     paddingBottom: Theme.spacing.xl,
-    backgroundColor: 'rgba(13, 14, 17, 0.35)',
-  },
-  editionLabel: {
-    color: Theme.semanticColors.brandPrimary,
-    letterSpacing: 1.5,
-    textTransform: 'uppercase',
-    marginBottom: Theme.spacing.xs,
   },
   wordmark: {
     color: Theme.semanticColors.textPrimary,
@@ -229,49 +273,28 @@ const styles = StyleSheet.create({
   body: {
     paddingHorizontal: Theme.spacing.xl,
     paddingTop: Theme.spacing.xl,
+    gap: Theme.spacing.md,
   },
   actions: {
     gap: Theme.spacing.md,
-    marginBottom: Theme.spacing.xl,
-  },
-  resumeRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: Theme.spacing.md,
-    paddingHorizontal: Theme.spacing.lg,
-    backgroundColor: Theme.semanticColors.surface,
-    borderWidth: Theme.borderWidth.thin,
-    borderColor: Theme.semanticColors.brandPrimary,
-    borderRadius: Theme.borderRadius.md,
-    marginBottom: Theme.spacing.xl,
-  },
-  resumeLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Theme.spacing.md,
-  },
-  resumeTitle: {
-    color: Theme.semanticColors.textPrimary,
-  },
-  resumeMeta: {
-    color: Theme.semanticColors.textTertiary,
   },
   sectionHeader: {
-    paddingBottom: Theme.spacing.sm,
+    marginTop: Theme.spacing.lg,
+    paddingBottom: Theme.spacing.xs,
     borderBottomWidth: Theme.borderWidth.hairline,
     borderBottomColor: Theme.semanticColors.borderDefault,
   },
   sectionLabel: {
     color: Theme.semanticColors.textMuted,
     textTransform: 'uppercase',
-    letterSpacing: 1.2,
+    letterSpacing: 1,
   },
   navRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingVertical: Theme.spacing.lg,
+    minHeight: 56,
+    paddingVertical: Theme.spacing.sm,
     borderBottomWidth: Theme.borderWidth.hairline,
     borderBottomColor: Theme.semanticColors.borderDefault,
   },
@@ -282,8 +305,15 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Theme.spacing.md,
+    flex: 1,
   },
   navRowTitle: {
     color: Theme.semanticColors.textPrimary,
   },
+  navRowSub: {
+    color: Theme.semanticColors.textTertiary,
+    marginTop: 2,
+  },
 });
+
+export default HomeScreen;

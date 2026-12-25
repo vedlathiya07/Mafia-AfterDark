@@ -20,7 +20,9 @@ import { Text } from '../primitives';
 import { Icon } from '../primitives';
 import { Button } from '../primitives';
 import { Avatar } from '../primitives';
-import { Theme, AnimationPresets, PhaseColors } from '../../theme';
+import { Theme, AnimationPresets, PhaseColors, SemanticColors } from '../../theme';
+import { RolePortrait } from '../../artwork';
+import { RoleId } from '@mafia-after-dark/shared';
 
 export type Faction = 'mafia' | 'town' | 'neutral';
 
@@ -65,31 +67,31 @@ interface RoleCardProps {
 
 const FACTION_CONFIG = {
   mafia: {
-    primary: 'faction-mafia-primary',
-    light: 'faction-mafia-light',
-    glow: 'faction-mafia-glow',
-    transparent: 'faction-mafia-transparent',
-    text: 'faction-mafia-text',
+    primary: SemanticColors.faction.mafia.primary,
+    light: SemanticColors.faction.mafia.light,
+    glow: SemanticColors.faction.mafia.glow,
+    transparent: SemanticColors.faction.mafia.transparent,
+    text: SemanticColors.faction.mafia.text,
     icon: 'mask',
     label: 'Mafia',
     gradient: ['#54252D', '#7A3A45', '#9B4A58'],
   },
   town: {
-    primary: 'faction-town-primary',
-    light: 'faction-town-light',
-    glow: 'faction-town-glow',
-    transparent: 'faction-town-transparent',
-    text: 'faction-town-text',
+    primary: SemanticColors.faction.town.primary,
+    light: SemanticColors.faction.town.light,
+    glow: SemanticColors.faction.town.glow,
+    transparent: SemanticColors.faction.town.transparent,
+    text: SemanticColors.faction.town.text,
     icon: 'shield',
     label: 'Town',
     gradient: ['#536779', '#6B8AA3', '#8AA4C8'],
   },
   neutral: {
-    primary: 'faction-neutral-primary',
-    light: 'faction-neutral-light',
-    glow: 'faction-neutral-glow',
-    transparent: 'faction-neutral-transparent',
-    text: 'faction-neutral-text',
+    primary: SemanticColors.faction.neutral.primary,
+    light: SemanticColors.faction.neutral.light,
+    glow: SemanticColors.faction.neutral.glow,
+    transparent: SemanticColors.faction.neutral.transparent,
+    text: SemanticColors.faction.neutral.text,
     icon: 'target-account',
     label: 'Neutral',
     gradient: ['#8D7757', '#A69273', '#C4AD8A'],
@@ -183,7 +185,7 @@ export const RoleCard = memo(
               backgroundColor: theme.semanticColors.surfaceElevated,
               borderRadius: theme.borderRadius.md,
               borderWidth: theme.borderWidth.thin,
-              borderColor: theme.semanticColors[faction.primary as any],
+              borderColor: faction.primary,
             },
             style,
           ]}
@@ -196,7 +198,7 @@ export const RoleCard = memo(
             status="alive"
           />
           <Box flex={1}>
-            <Text variant="bodySmall" style={{ color: theme.semanticColors[faction.text as any], fontWeight: '600' }}>
+            <Text variant="bodySmall" style={{ color: faction.text, fontWeight: '600' }}>
               {role.name}
             </Text>
             <Text variant="labelXSmall" style={{ color: theme.semanticColors.textMuted, marginTop: 2 }}>
@@ -218,7 +220,7 @@ export const RoleCard = memo(
                 borderRadius: theme.borderRadius.xl,
                 backgroundColor: phaseColors.surface,
                 borderWidth: theme.borderWidth.thin,
-                borderColor: theme.semanticColors[faction.primary as any],
+                borderColor: faction.primary,
                 overflow: 'hidden',
                 position: 'relative',
               },
@@ -248,7 +250,7 @@ export const RoleCard = memo(
                       width: 4,
                       height: 4,
                       borderRadius: 2,
-                      backgroundColor: theme.semanticColors[faction.glow as any],
+                      backgroundColor: faction.glow,
                     }}
                   />
                 ))}
@@ -265,7 +267,7 @@ export const RoleCard = memo(
                   width: 200,
                   height: 200,
                   borderRadius: 100,
-                  backgroundColor: theme.semanticColors[faction.glow as any],
+                  backgroundColor: faction.glow,
                   opacity: 0.15,
                 }}
               />
@@ -273,61 +275,25 @@ export const RoleCard = memo(
 
             {/* Card content */}
             <Animated.View style={animatedContentStyle}>
-              {/* Portrait */}
-              {role.portrait && (
-                <Box
-                  style={{
-                    alignItems: 'center',
-                    marginBottom: theme.spacing.lg,
-                  }}
-                >
+              {/* Role Portrait */}
+              <Box style={{ alignItems: 'center', marginBottom: theme.spacing.md }}>
+                {role.portrait ? (
                   <Box
-                    w={120}
-                    h={120}
+                    w={108}
+                    h={108}
                     rounded="round"
                     overflow="hidden"
-                    borderWidth={3}
-                    borderColor={theme.semanticColors[faction.primary as any]}
-                    style={{
-                      shadowColor: theme.semanticColors[faction.glow as any],
-                      shadowOffset: { width: 0, height: 0 },
-                      shadowOpacity: 0.5,
-                      shadowRadius: 20,
-                      elevation: 10,
-                    }}
+                    borderWidth={2}
+                    borderColor={faction.primary}
                   >
                     <Animated.Image
                       source={role.portrait}
                       style={{ width: '100%', height: '100%', resizeMode: 'cover' }}
                     />
                   </Box>
-                </Box>
-              )}
-
-              {/* Role icon */}
-              <Box
-                style={{
-                  alignItems: 'center',
-                  marginBottom: theme.spacing.md,
-                }}
-              >
-                <Box
-                  w={64}
-                  h={64}
-                  rounded="round"
-                  bg={faction.primary as any}
-                  align="center"
-                  justify="center"
-                  style={{
-                    shadowColor: theme.semanticColors[faction.glow as any],
-                    shadowOffset: { width: 0, height: 4 },
-                    shadowOpacity: 0.4,
-                    shadowRadius: 12,
-                    elevation: 8,
-                  }}
-                >
-                  <Icon name={role.icon as any} size="xl" color="textInverse" />
-                </Box>
+                ) : (
+                  <RolePortrait roleId={role.id as RoleId} size={104} />
+                )}
               </Box>
 
               {/* Role name */}
@@ -397,13 +363,13 @@ export const RoleCard = memo(
                           (role.difficulty === 'easy' && i === 0) ||
                           (role.difficulty === 'medium' && i <= 1) ||
                           (role.difficulty === 'hard')
-                            ? theme.semanticColors[faction.primary as any]
+                            ? faction.primary
                             : theme.semanticColors.borderSubtle
                         }
                       />
                     ))}
                   </Box>
-                  <Text variant="labelXSmall" style={{ color: theme.semanticColors[faction.text as any], textTransform: 'capitalize' }}>
+                  <Text variant="labelXSmall" style={{ color: faction.text, textTransform: 'capitalize' }}>
                     {role.difficulty}
                   </Text>
                 </Box>
@@ -474,21 +440,21 @@ export const RoleCard = memo(
         backgroundColor: theme.semanticColors.surfaceElevated,
         borderRadius: theme.borderRadius.lg,
         borderWidth: theme.borderWidth.thin,
-        borderColor: theme.semanticColors[faction.primary as any],
+        borderColor: faction.primary,
       },
       gameplay: {
         padding: theme.spacing.md,
-        backgroundColor: theme.semanticColors.faction[`${role.faction}` as keyof typeof theme.semanticColors.faction].transparent,
+        backgroundColor: faction.transparent,
         borderRadius: theme.borderRadius.md,
         borderWidth: theme.borderWidth.thin,
-        borderColor: theme.semanticColors[faction.primary as any],
+        borderColor: faction.primary,
       },
       results: {
         padding: theme.spacing.lg,
         backgroundColor: theme.semanticColors.surface,
         borderRadius: theme.borderRadius.lg,
         borderWidth: theme.borderWidth.default,
-        borderColor: theme.semanticColors[faction.primary as any],
+        borderColor: faction.primary,
       },
     }[variant];
 
@@ -498,7 +464,7 @@ export const RoleCard = memo(
         testID={testID}
       >
         <Box style={{ flexDirection: 'row', alignItems: 'flex-start', gap: theme.spacing.md }}>
-          {/* Portrait/Icon */}
+          {/* Portrait */}
           {role.portrait ? (
             <Box
               w={64}
@@ -506,21 +472,12 @@ export const RoleCard = memo(
               rounded="round"
               overflow="hidden"
               borderWidth={2}
-              borderColor={theme.semanticColors[faction.primary as any]}
+              borderColor={faction.primary}
             >
               <Animated.Image source={role.portrait} style={{ width: '100%', height: '100%', resizeMode: 'cover' }} />
             </Box>
           ) : (
-            <Box
-              w={64}
-              h={64}
-              rounded="round"
-              bg={faction.primary as any}
-              align="center"
-              justify="center"
-            >
-              <Icon name={role.icon as any} size="lg" color="textInverse" />
-            </Box>
+            <RolePortrait roleId={role.id as RoleId} size={64} />
           )}
 
           {/* Info */}
@@ -529,7 +486,7 @@ export const RoleCard = memo(
               <Text
                 variant={variant === 'results' ? 'roleName' : 'body'}
                 style={{
-                  color: theme.semanticColors[faction.text as any],
+                  color: faction.text,
                   fontWeight: '600',
                   flexShrink: 1,
                 }}
@@ -545,14 +502,14 @@ export const RoleCard = memo(
                     gap: 4,
                     paddingHorizontal: theme.spacing.xs,
                     paddingVertical: 2,
-                    backgroundColor: theme.semanticColors[faction.transparent as any],
+                    backgroundColor: faction.transparent,
                     borderRadius: theme.borderRadius.xs,
                     borderWidth: theme.borderWidth.hairline,
-                    borderColor: theme.semanticColors[faction.primary as any],
+                    borderColor: faction.primary,
                   }}
                 >
                   <Icon name={faction.icon as any} size="xs" color={faction.primary as any} />
-                  <Text variant="labelXSmall" style={{ color: theme.semanticColors[faction.text as any] }}>
+                  <Text variant="labelXSmall" style={{ color: faction.text }}>
                     {faction.label}
                   </Text>
                 </Box>

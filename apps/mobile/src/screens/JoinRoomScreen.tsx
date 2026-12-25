@@ -60,6 +60,18 @@ export function JoinRoomScreen(): React.ReactElement {
     if (error) setError('');
   };
 
+  const handlePasteCode = async () => {
+    try {
+      const Clipboard = require('react-native').Clipboard;
+      const text = await Clipboard?.getString?.();
+      if (text) {
+        handleCodeChange(String(text));
+      }
+    } catch {
+      // Clipboard unavailable
+    }
+  };
+
   const handleJoin = async () => {
     Keyboard.dismiss();
     const code = roomCode.trim().toUpperCase();
@@ -117,7 +129,20 @@ export function JoinRoomScreen(): React.ReactElement {
             autoCorrect={false}
             maxLength={6}
             error={error || undefined}
+            testID="join-room-code-input"
           />
+
+          <View style={{ flexDirection: 'row', gap: Theme.spacing.sm }}>
+            <Button
+              variant="secondary"
+              size="md"
+              label="Paste Code"
+              icon={<Icon name="content-paste" size="sm" color="textPrimary" />}
+              onPress={handlePasteCode}
+              style={{ flex: 1 }}
+              testID="join-room-paste-btn"
+            />
+          </View>
 
           <Box style={styles.submitWrap}>
             <Button
@@ -128,6 +153,7 @@ export function JoinRoomScreen(): React.ReactElement {
               disabled={joining || roomCode.length !== 6}
               label={t('home.joinRoom')}
               onPress={handleJoin}
+              testID="join-room-submit-btn"
             />
           </Box>
         </Animated.View>

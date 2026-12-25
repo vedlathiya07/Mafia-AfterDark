@@ -112,7 +112,9 @@ export function LobbyScreen(): React.ReactElement {
       : 'Connecting voice';
 
   useEffect(() => {
-    if (currentPhase !== 'lobby' && currentPhase !== 'rematch') {
+    if (currentPhase === 'lobby') {
+      setStartingMatch(false);
+    } else if (currentPhase !== 'rematch') {
       navigation.navigate('Gameplay');
     }
   }, [currentPhase, navigation]);
@@ -185,9 +187,8 @@ export function LobbyScreen(): React.ReactElement {
 
   const useCompactList = maxPlayers > 8 || playersList.length > 8;
   const seatColumns = width < 360 ? 2 : 3;
-  const openSeatsPreview = useCompactList
-    ? 0
-    : Math.max(0, Math.min(3, openSeats));
+  const neededForMin = Math.max(0, (summary?.minPlayers ?? modeConfig.minPlayers) - seatedCount);
+  const openSeatsPreview = useCompactList ? 0 : Math.min(2, neededForMin);
 
   if (!currentRoom) {
     return (
@@ -334,10 +335,29 @@ export function LobbyScreen(): React.ReactElement {
         </View>
       }
     >
-      {/* Atmospheric Midnight Gathering Table */}
+      {/* Atmospheric Midnight Gathering Table with Live Seated Presence */}
       <View style={{ position: 'relative' }}>
-        <NoirScene variant="gathering-table" height={150} />
-        <AtmosphericVfx variant="motes" height={150} />
+        <NoirScene variant="gathering-table" height={140} />
+        <AtmosphericVfx variant="motes" height={140} />
+        <View
+          pointerEvents="none"
+          style={{
+            position: 'absolute',
+            bottom: Theme.spacing.sm,
+            left: Theme.spacing.lg,
+            right: Theme.spacing.lg,
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+          }}
+        >
+          <Text variant="labelXSmall" color="textSecondary">
+            {seatedCount} of {maxPlayers} at the table
+          </Text>
+          <Text variant="labelXSmall" color="brandPrimary">
+            {readyCount}/{connectedCount} ready
+          </Text>
+        </View>
       </View>
 
       <View style={{ paddingHorizontal: Theme.spacing.lg, paddingTop: Theme.spacing.md, gap: Theme.spacing.lg }}>
@@ -516,6 +536,7 @@ export function LobbyScreen(): React.ReactElement {
                   >
                     <View style={{ position: 'relative' }}>
                       <Avatar
+                        avatar={player.avatar}
                         initials={player.initials}
                         size="md"
                         isSpeaking={isSpeaking}
@@ -531,11 +552,13 @@ export function LobbyScreen(): React.ReactElement {
                             height: 18,
                             borderRadius: 9,
                             backgroundColor: Theme.semanticColors.background,
+                            borderWidth: 1,
+                            borderColor: Theme.semanticColors.brandPrimary,
                             alignItems: 'center',
                             justifyContent: 'center',
                           }}
                         >
-                          <Icon name="crown" size={12} color="brandPrimary" />
+                          <Icon name="crown" size={11} color="brandPrimary" />
                         </View>
                       ) : null}
                     </View>
@@ -546,7 +569,7 @@ export function LobbyScreen(): React.ReactElement {
                       numberOfLines={1}
                       style={{ textAlign: 'center', fontWeight: '500' }}
                     >
-                      {player.nickname}
+                      {player.id === myPlayerId ? `${player.nickname} (You)` : player.nickname}
                     </Text>
 
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>

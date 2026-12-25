@@ -5,58 +5,58 @@
 
 export const Colors = {
   // Core noir surfaces
-  obsidian: '#0D0E11',        // Deep background
-  midnight: '#14151A',        // Primary surface
-  graphite: '#202127',        // Elevated surfaces
-  charcoal: '#2A2B32',        // Higher elevation surfaces
-  slate: '#34353D',           // Dividers, borders
+  obsidian: '#0B0D11',        // Midnight background
+  midnight: '#11151A',        // Secondary background
+  graphite: '#191E24',        // Elevated surface
+  charcoal: '#222730',        // Higher elevation surfaces
+  slate: '#30343B',           // Subtle borders, dividers
 
   // Brand accents
-  antiqueGold: '#C4A36A',     // Primary brand accent
-  champagne: '#DCC7A0',       // Refined highlights
-  paleGold: '#E8D5B7',        // Subtle gold text
-  mutedGold: '#A68B5A',       // Disabled gold
+  antiqueGold: '#CBA66A',     // Antique gold primary accent
+  champagne: '#E1C38B',       // Light gold highlights
+  paleGold: '#EAE0CC',        // Subtle gold text
+  mutedGold: '#7C6846',       // Muted gold border/accent
 
   // Text
-  ivory: '#E8E2D7',           // Primary text
-  ivoryDim: '#C8C2B7',        // Secondary text
-  ash: '#99989D',             // Tertiary text
-  ashDim: '#7A7980',          // Muted text
-  charcoalText: '#4A4B52',    // Disabled text
+  ivory: '#F3EFE6',           // Primary ivory text
+  ivoryDim: '#B8B7B0',        // Secondary text
+  ash: '#91959C',             // Muted text
+  ashDim: '#7E828A',          // Subtle muted text
+  charcoalText: '#91959C',    // Accessible disabled text on dark surfaces
 
   // Faction identities
-  deepWine: '#54252D',        // Mafia visual identity
-  deepWineLight: '#7A3A45',   // Mafia highlight
-  deepWineGlow: '#9B4A58',    // Mafia glow accent
-  steelBlue: '#536779',       // Town visual identity
-  steelBlueLight: '#6B8AA3',  // Town highlight
-  steelBlueGlow: '#8AA4C8',   // Town glow accent
-  mutedBronze: '#8D7757',     // Neutral visual identity
-  mutedBronzeLight: '#A69273', // Neutral highlight
-  mutedBronzeGlow: '#C4AD8A',  // Neutral glow accent
+  deepWine: '#82434B',        // Burgundy accent (Mafia)
+  deepWineLight: '#9E5861',   // Mafia highlight
+  deepWineGlow: '#B86E77',    // Mafia glow accent
+  steelBlue: '#627D92',       // Steel blue accent (Town)
+  steelBlueLight: '#7A97AD',  // Town highlight
+  steelBlueGlow: '#95B1C7',   // Town glow accent
+  mutedBronze: '#9A825E',     // Neutral visual identity
+  mutedBronzeLight: '#B39B76', // Neutral highlight
+  mutedBronzeGlow: '#CBB592',  // Neutral glow accent
 
   // Semantic colors (restrained, not generic)
-  success: '#6B8E5E',         // Muted green for confirmations
-  successLight: '#8AB87A',
-  warning: '#B8954E',         // Gold-amber for warnings
-  warningLight: '#D4B36E',
-  error: '#8B4A4A',           // Muted wine for errors
-  errorLight: '#A85E5E',
-  info: '#5A7A9A',            // Muted blue for info
-  infoLight: '#7A9CC8',
+  success: '#6E8F6B',         // Muted sage for confirmations
+  successLight: '#8CB089',
+  warning: '#C49A52',         // Warm amber-gold for warnings
+  warningLight: '#DDB670',
+  error: '#9E545B',           // Restrained burgundy for errors
+  errorLight: '#B86E75',
+  info: '#627D92',            // Steel blue for info
+  infoLight: '#7F9BB0',
 
   // Overlay and shadows
-  overlay: 'rgba(13, 14, 17, 0.85)',
-  overlayLight: 'rgba(13, 14, 17, 0.6)',
-  shadow: 'rgba(0, 0, 0, 0.4)',
-  shadowStrong: 'rgba(0, 0, 0, 0.6)',
+  overlay: 'rgba(11, 13, 17, 0.88)',
+  overlayLight: 'rgba(11, 13, 17, 0.65)',
+  shadow: 'rgba(0, 0, 0, 0.45)',
+  shadowStrong: 'rgba(0, 0, 0, 0.7)',
 
   // Transparent variants
   transparent: 'transparent',
-  goldTransparent: 'rgba(196, 163, 106, 0.15)',
-  wineTransparent: 'rgba(84, 37, 45, 0.15)',
-  blueTransparent: 'rgba(83, 103, 121, 0.15)',
-  bronzeTransparent: 'rgba(141, 119, 87, 0.15)',
+  goldTransparent: 'rgba(203, 166, 106, 0.14)',
+  wineTransparent: 'rgba(130, 67, 75, 0.16)',
+  blueTransparent: 'rgba(98, 125, 146, 0.16)',
+  bronzeTransparent: 'rgba(154, 130, 94, 0.16)',
 } as const;
 
 export type ColorKey = keyof typeof Colors;

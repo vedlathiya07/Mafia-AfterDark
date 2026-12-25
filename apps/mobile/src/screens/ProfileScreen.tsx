@@ -177,7 +177,7 @@ export function ProfileScreen(): React.ReactElement {
               <Avatar
                 size="xxl"
                 initials={profile?.initials || '?'}
-                source={profile?.avatar ? { uri: profile.avatar } : undefined}
+                avatar={profile?.avatar}
                 faction="town"
                 status="alive"
                 style={{ marginBottom: Theme.spacing.lg, alignSelf: 'center' }}

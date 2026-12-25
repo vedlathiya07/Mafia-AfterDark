@@ -10,10 +10,12 @@ import { getFactionColor, getRoleData } from '../../../utils/roleDisplay';
 
 interface EliminationPhaseViewProps {
   elimination: ActiveMatchSnapshotDTO['latestElimination'] | null;
+  remainingAliveCount?: number;
 }
 
 export function EliminationPhaseView({
   elimination,
+  remainingAliveCount,
 }: EliminationPhaseViewProps): React.ReactElement {
   if (!elimination) {
     return (
@@ -43,6 +45,11 @@ export function EliminationPhaseView({
       <Text variant="bodySmall" style={{ color: Theme.semanticColors.textSecondary, textAlign: 'center' }}>
         Voted out by the town ({elimination.votes} {elimination.votes === 1 ? 'vote' : 'votes'}).
       </Text>
+      {typeof remainingAliveCount === 'number' && (
+        <Text variant="labelSmall" style={{ color: Theme.semanticColors.textMuted, textAlign: 'center' }}>
+          {remainingAliveCount} {remainingAliveCount === 1 ? 'player remains' : 'players remain'} • Night falls shortly
+        </Text>
+      )}
       {elimination.role && (
         <Text
           variant="labelSmall"

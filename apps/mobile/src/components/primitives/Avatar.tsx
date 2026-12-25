@@ -14,7 +14,7 @@ import Animated, {
   interpolate,
 } from 'react-native-reanimated';
 import { Box } from './Box';
-import { Icon } from './Icon';
+import { Icon, IconName, ICON_REGISTRY } from './Icon';
 import { Text } from './Text';
 import { Theme, SemanticColors } from '../../theme';
 
@@ -23,10 +23,10 @@ export type AvatarShape = 'circle' | 'rounded';
 export type PlayerStatus = 'alive' | 'eliminated' | 'speaking' | 'muted' | 'host' | 'spectator';
 
 export interface AvatarProps {
-  /** Avatar image source */
-  source?: ImageSourcePropType;
+  /** Avatar image source or cosmetic icon ID */
+  source?: ImageSourcePropType | string;
   /** Alias for source */
-  avatar?: ImageSourcePropType;
+  avatar?: ImageSourcePropType | string;
   /** Fallback initials (if no image) */
   initials?: string;
   /** Avatar size */
@@ -55,6 +55,29 @@ export interface AvatarProps {
   onPress?: () => void;
 }
 
+const AVATAR_ID_TO_ICON: Record<string, IconName> = {
+  phantom: 'mask',
+  stranger: 'account',
+  guardian: 'shield',
+  monarch: 'crown',
+  judge: 'balance',
+  watcher: 'eye',
+  marksman: 'target',
+  keeper: 'lock',
+  ace: 'star',
+  duelist: 'sword',
+  reaper: 'skull',
+  champion: 'trophy',
+  detective: 'account-search',
+};
+
+function resolveAvatarIcon(raw: ImageSourcePropType | string | undefined): IconName | undefined {
+  if (typeof raw !== 'string' || !raw) return undefined;
+  const mapped = AVATAR_ID_TO_ICON[raw.toLowerCase()];
+  if (mapped) return mapped;
+  if (raw in ICON_REGISTRY) return raw as IconName;
+  return undefined;
+}
 const SIZE_MAP: Record<AvatarSize, number> = {
   xs: 24,
   sm: 32,
@@ -109,9 +132,10 @@ export const Avatar = memo(
     accessibilityLabel,
     onPress,
   }: AvatarProps) => {
-    // Only treat object/require assets as Image sources; string avatar IDs fall back to crisp initials
+    // Only treat object/require assets as Image sources; string avatar IDs render their cosmetic icon
     const rawSource = source ?? avatar;
     const imageSource = rawSource && typeof rawSource === 'object' ? rawSource : undefined;
+    const avatarIcon = resolveAvatarIcon(rawSource);
     const theme = Theme as any;
     const dimension = SIZE_MAP[size];
     const ringWidth = RING_SIZE[size];
@@ -197,6 +221,21 @@ export const Avatar = memo(
           resizeMode: 'cover',
         }}
       />
+    ) : avatarIcon ? (
+      <Box
+        w={dimension}
+        h={dimension}
+        rounded={shape === 'circle' ? 'round' : 'xl'}
+        bg="surfaceElevated"
+        align="center"
+        justify="center"
+      >
+        <Icon
+          name={avatarIcon}
+          size={Math.round(dimension * 0.48)}
+          color={status === 'eliminated' ? 'textMuted' : 'brandPrimary'}
+        />
+      </Box>
     ) : (
       <Box
         w={dimension}
@@ -231,6 +270,7 @@ export const Avatar = memo(
         {/* Speaking ring animation */}
         {(isSpeaking || status === 'speaking') && (
           <Animated.View
+            pointerEvents="none"
             style={[
               animatedRingStyle,
               {
@@ -242,7 +282,6 @@ export const Avatar = memo(
                 borderRadius: borderRadius + ringWidth,
                 borderWidth: ringWidth,
                 borderColor: ringColorResolved,
-                pointerEvents: 'none',
               },
             ]}
           />

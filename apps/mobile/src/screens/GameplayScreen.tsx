@@ -279,7 +279,12 @@ export function GameplayScreen(): React.ReactElement {
           />
         );
       case 'elimination':
-        return <EliminationPhaseView elimination={latestElimination} />;
+        return (
+          <EliminationPhaseView
+            elimination={latestElimination}
+            remainingAliveCount={players.filter((p) => p.alive).length}
+          />
+        );
       default:
         return (
           <DiscussionPhaseView
@@ -318,8 +323,16 @@ export function GameplayScreen(): React.ReactElement {
         phase={currentPhase}
         round={round}
         phaseEndsAt={phaseEndsAt}
-        myRole={myRole}
-        myFaction={myFaction}
+        myRole={
+          currentPhase === 'role-assignment' || currentPhase === 'role-reveal'
+            ? null
+            : myRole
+        }
+        myFaction={
+          currentPhase === 'role-assignment' || currentPhase === 'role-reveal'
+            ? null
+            : myFaction
+        }
         alive={alive}
         objectiveHint={objectiveHint}
         onPressRole={() => setShowRoleModal(true)}
