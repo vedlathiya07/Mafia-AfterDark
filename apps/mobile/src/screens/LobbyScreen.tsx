@@ -207,6 +207,12 @@ export function LobbyScreen(): React.ReactElement {
     <ScreenContainer
       scroll={!useCompactList}
       horizontalPadding={0}
+      backgroundLayer={
+        <View style={{ flex: 1, backgroundColor: Theme.semanticColors.background }}>
+          <NoirScene variant="gathering-table" height={260} />
+          <AtmosphericVfx variant="motes" height={260} />
+        </View>
+      }
       header={
         <View
           style={{
@@ -215,8 +221,6 @@ export function LobbyScreen(): React.ReactElement {
             justifyContent: 'space-between',
             paddingHorizontal: Theme.spacing.lg,
             paddingVertical: Theme.spacing.sm,
-            borderBottomWidth: Theme.borderWidth.hairline,
-            borderBottomColor: Theme.semanticColors.borderSubtle,
           }}
         >
           <TouchableOpacity
@@ -286,9 +290,10 @@ export function LobbyScreen(): React.ReactElement {
               accessibilityRole="button"
               accessibilityLabel={microphoneMuted ? 'Unmute microphone' : 'Mute microphone'}
               style={{
-                width: 52,
+                minWidth: 88,
                 height: 52,
-                borderRadius: 26,
+                paddingHorizontal: Theme.spacing.md,
+                borderRadius: Theme.borderRadius.md,
                 backgroundColor: microphoneMuted
                   ? Theme.semanticColors.surface
                   : Theme.semanticColors.brandPrimary + '24',
@@ -296,16 +301,29 @@ export function LobbyScreen(): React.ReactElement {
                 borderColor: microphoneMuted
                   ? Theme.semanticColors.borderDefault
                   : Theme.semanticColors.brandPrimary,
+                flexDirection: 'row',
                 alignItems: 'center',
                 justifyContent: 'center',
+                gap: Theme.spacing.xs,
               }}
               testID="lobby-mic-toggle"
             >
               <Icon
                 name={microphoneMuted ? 'microphone-off' : 'microphone'}
-                size={22}
+                size={20}
                 color={microphoneMuted ? 'textSecondary' : 'brandPrimary'}
               />
+              <Text
+                variant="labelSmall"
+                style={{
+                  color: microphoneMuted
+                    ? Theme.semanticColors.textSecondary
+                    : Theme.semanticColors.brandPrimary,
+                  fontWeight: '600',
+                }}
+              >
+                {microphoneMuted ? 'Unmute' : 'Mute'}
+              </Text>
             </TouchableOpacity>
 
             <View style={{ flex: 1 }}>
@@ -335,17 +353,13 @@ export function LobbyScreen(): React.ReactElement {
         </View>
       }
     >
-      {/* Atmospheric Midnight Gathering Table with Live Seated Presence */}
-      <View style={{ position: 'relative' }}>
-        <NoirScene variant="gathering-table" height={140} />
-        <AtmosphericVfx variant="motes" height={140} />
+      {/* Atmospheric Midnight Gathering Table Live Seated Presence */}
+      <View style={{ position: 'relative', height: 96, justifyContent: 'flex-end' }}>
         <View
           pointerEvents="none"
           style={{
-            position: 'absolute',
-            bottom: Theme.spacing.sm,
-            left: Theme.spacing.lg,
-            right: Theme.spacing.lg,
+            paddingHorizontal: Theme.spacing.lg,
+            paddingBottom: Theme.spacing.sm,
             flexDirection: 'row',
             alignItems: 'center',
             justifyContent: 'space-between',

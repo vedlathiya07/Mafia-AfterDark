@@ -14,6 +14,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useNavigation, useIsFocused } from '@react-navigation/native';
 import { useTranslation } from 'react-i18next';
+import Svg, { Defs, LinearGradient, Stop, Rect } from 'react-native-svg';
 import { Text, Button, Icon, Avatar, ScreenContainer } from '../components/primitives';
 import { NoirScene, AtmosphericVfx } from '../artwork';
 import { Theme, Easings } from '../theme';
@@ -75,9 +76,34 @@ export function HomeScreen(): React.ReactElement {
     }
   };
 
+  const homeBackdrop = (
+    <View style={{ flex: 1, backgroundColor: Theme.semanticColors.background }}>
+      <NoirScene variant="city-skyline" height={340} />
+      <AtmosphericVfx variant="rain" height={340} paused={!isFocused || reducedMotion} />
+      <View style={{ position: 'absolute', top: 180, left: 0, right: 0, height: 180 }}>
+        <Svg width="100%" height={180}>
+          <Defs>
+            <LinearGradient id="home_fade" x1="0%" y1="0%" x2="0%" y2="100%">
+              <Stop offset="0%" stopColor={Theme.semanticColors.background} stopOpacity="0" />
+              <Stop offset="70%" stopColor={Theme.semanticColors.background} stopOpacity="0.88" />
+              <Stop offset="100%" stopColor={Theme.semanticColors.background} stopOpacity="1" />
+            </LinearGradient>
+          </Defs>
+          <Rect x="0" y="0" width="100%" height={180} fill="url(#home_fade)" />
+        </Svg>
+      </View>
+    </View>
+  );
+
   return (
-    <ScreenContainer edges={['top']} scroll horizontalPadding={0} keyboardAvoiding={false}>
-      {/* Top Bar: Compact Player Identity & Settings */}
+    <ScreenContainer
+      edges={['top']}
+      scroll
+      horizontalPadding={0}
+      keyboardAvoiding={false}
+      backgroundLayer={homeBackdrop}
+    >
+      {/* Top Bar: Compact Player Identity */}
       <View style={styles.topBar}>
         <TouchableOpacity
           style={styles.identityButton}
@@ -96,23 +122,10 @@ export function HomeScreen(): React.ReactElement {
             {profile?.nickname || 'Player'}
           </Text>
         </TouchableOpacity>
-
-        <TouchableOpacity
-          style={styles.settingsButton}
-          onPress={() => navigation.navigate('SettingsTab')}
-          activeOpacity={0.75}
-          accessibilityRole="button"
-          accessibilityLabel="Open settings"
-          testID="home-settings-btn"
-        >
-          <Icon name="cog" size="md" color="textSecondary" />
-        </TouchableOpacity>
       </View>
 
-      {/* Hero: Atmospheric Midnight City Skyline */}
+      {/* Hero: Atmospheric Midnight City Wordmark */}
       <Animated.View style={[styles.heroContainer, animatedHeaderStyle]}>
-        <NoirScene variant="city-skyline" height={200} />
-        <AtmosphericVfx variant="rain" height={200} paused={!isFocused} />
         <View style={styles.heroOverlay}>
           <Text variant="brandTitle" style={styles.wordmark}>
             {t('app.name')}
@@ -172,7 +185,7 @@ export function HomeScreen(): React.ReactElement {
         </View>
 
         <TouchableOpacity
-          style={styles.navRow}
+          style={[styles.navRow, styles.navRowLast]}
           onPress={() => navigation.navigate('HowToPlay')}
           activeOpacity={0.7}
           testID="home-how-to-play-btn"
@@ -185,26 +198,6 @@ export function HomeScreen(): React.ReactElement {
               </Text>
               <Text variant="bodyXSmall" style={styles.navRowSub}>
                 Quick interactive guide for new players
-              </Text>
-            </View>
-          </View>
-          <Icon name="chevron-right" size="sm" color="textMuted" />
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={[styles.navRow, styles.navRowLast]}
-          onPress={() => navigation.navigate('RoleLibrary')}
-          activeOpacity={0.7}
-          testID="home-role-library-btn"
-        >
-          <View style={styles.navRowLeft}>
-            <Icon name="book-open" size="md" color="textSecondary" />
-            <View>
-              <Text variant="body" style={styles.navRowTitle}>
-                {t('home.roleLibrary')}
-              </Text>
-              <Text variant="bodyXSmall" style={styles.navRowSub}>
-                All 11 roles, abilities, and win conditions
               </Text>
             </View>
           </View>
@@ -245,10 +238,8 @@ const styles = StyleSheet.create({
   heroContainer: {
     position: 'relative',
     width: '100%',
-    height: 200,
-    overflow: 'hidden',
-    borderBottomWidth: Theme.borderWidth.hairline,
-    borderBottomColor: Theme.semanticColors.borderDefault,
+    height: 176,
+    justifyContent: 'flex-end',
   },
   heroOverlay: {
     position: 'absolute',

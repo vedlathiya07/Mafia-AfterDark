@@ -70,7 +70,7 @@ export function VotingPhaseView({
     >
       <Box style={{ gap: Theme.spacing.xs }}>
         <Text variant="sectionHeading" style={{ color: Theme.semanticColors.textPrimary }}>
-          {revoteActive ? 'Tied Vote — Revote' : 'Cast Your Vote'}
+          {revoteActive ? 'Tied Vote — Revote' : 'Who do you suspect?'}
         </Text>
         <Text variant="bodySmall" style={{ color: Theme.semanticColors.textSecondary }}>
           {revoteActive
@@ -102,6 +102,7 @@ export function VotingPhaseView({
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: Theme.spacing.sm }}>
         {candidatePlayers.map((player) => {
           const isSelected = effectiveSelected === player.id;
+          const largeCards = candidatePlayers.length <= 6;
           return (
             <TouchableOpacity
               key={player.id}
@@ -110,10 +111,12 @@ export function VotingPhaseView({
               activeOpacity={0.75}
               style={{
                 width: '48.5%',
-                flexDirection: 'row',
+                flexDirection: largeCards ? 'column' : 'row',
                 alignItems: 'center',
+                justifyContent: largeCards ? 'center' : 'flex-start',
                 gap: Theme.spacing.sm,
-                padding: Theme.spacing.md,
+                paddingVertical: largeCards ? Theme.spacing.lg : Theme.spacing.md,
+                paddingHorizontal: Theme.spacing.md,
                 backgroundColor: isSelected
                   ? Theme.semanticColors.brandPrimary + '22'
                   : Theme.semanticColors.surface,
@@ -125,19 +128,28 @@ export function VotingPhaseView({
               }}
             >
               <Avatar
-                size="sm"
+                size={largeCards ? 'lg' : 'sm'}
                 initials={player.initials}
                 avatar={player.avatar as any}
                 status="alive"
               />
               <Text
-                variant="bodySmall"
-                style={{ color: Theme.semanticColors.textPrimary, flex: 1 }}
+                variant="body"
+                style={{
+                  color: Theme.semanticColors.textPrimary,
+                  flex: largeCards ? 0 : 1,
+                  fontWeight: isSelected ? '600' : '500',
+                  textAlign: largeCards ? 'center' : 'left',
+                }}
                 numberOfLines={1}
               >
                 {player.nickname}
               </Text>
-              {isSelected && <Icon name="check" size="sm" color="brandPrimary" />}
+              {isSelected && (
+                <View style={largeCards ? { position: 'absolute', top: 10, right: 10 } : undefined}>
+                  <Icon name="check" size="sm" color="brandPrimary" />
+                </View>
+              )}
             </TouchableOpacity>
           );
         })}

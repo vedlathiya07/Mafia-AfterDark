@@ -36,7 +36,8 @@
 
 ## 5. Original Artwork
 - `apps/mobile/src/artwork/RolePortraits.tsx`: Original chiaroscuro SVG portraits for all 11 roles (`citizen`, `police`, `doctor`, `mayor`, `vigilante`, `spy`, `mafia`, `jester`, `assassin`, `survivor`, `executioner`).
-- `apps/mobile/src/artwork/AtmosphericScenes.tsx`: Original noir vector scenes (`city-skyline`, `night`, `morning`, `town-victory`, `mafia-victory`, `assassin-victory`, `draw`).
+- `apps/mobile/src/artwork/AvatarPortraits.tsx`: Original vintage-noir character bust illustrations for all 13 local avatar IDs (`phantom`, `stranger`, `guardian`, `monarch`, `judge`, `watcher`, `marksman`, `keeper`, `ace`, `duelist`, `reaper`, `champion`, `detective`).
+- `apps/mobile/src/artwork/AtmosphericScenes.tsx`: Original noir vector scenes (`city-skyline`, `gathering-table`, `night`, `morning`, `town-victory`, `mafia-victory`, `assassin-victory`, `draw`).
 
 ## 6. Third-Party Licenses
 - **Cormorant Garamond, Inter, Noto Sans Devanagari, Noto Sans Gujarati:** SIL Open Font License 1.1 (OFL-1.1), bundled locally in `apps/mobile/android/app/src/main/assets/fonts/`.

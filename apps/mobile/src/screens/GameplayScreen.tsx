@@ -4,13 +4,14 @@
  */
 
 import React, { useEffect, useMemo, useState } from 'react';
-import { Modal, StyleSheet, TouchableOpacity, View } from 'react-native';
+import { Alert, BackHandler, Modal, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import Svg, { Defs, LinearGradient, Stop, Rect } from 'react-native-svg';
 import { Box, Button, Icon, Text } from '../components/primitives';
 import { ChatPanel } from '../components/game/ChatPanel';
-import { MicrophoneControl } from '../components/game/MicrophoneControl';
+import { GameplayControlBar } from '../components/game/GameplayControlBar';
 import { RoleCard } from '../components/game/RoleCard';
 import { NoirScene, AtmosphericVfx } from '../artwork';
 import { MatchHeader } from '../features/gameplay/components/MatchHeader';
@@ -61,6 +62,7 @@ export function GameplayScreen(): React.ReactElement {
   const chatMessages = useGameStore((s) => s.chatMessages);
   const activeChannel = useGameStore((s) => s.activeChannel);
   const voicePermission = useGameStore((s) => s.voicePermission);
+  const voiceConnectionState = useGameStore((s) => s.voiceConnectionState);
   const setMicrophoneMuted = useGameStore((s) => s.setMicrophoneMuted);
   const setActiveChannel = useGameStore((s) => s.setActiveChannel);
   const setActionSubmissionState = useGameStore((s) => s.setActionSubmissionState);
@@ -81,6 +83,37 @@ export function GameplayScreen(): React.ReactElement {
       phaseOpacity.value = withTiming(1, { duration: 240, easing: Easings.smoothOut });
     }
   }, [currentPhase, reducedMotion, phaseOpacity]);
+
+  // Android hardware Back guard: close modals first, never exit an active match accidentally
+  useEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (showChatModal) {
+        setShowChatModal(false);
+        return true;
+      }
+      if (showRoleModal) {
+        setShowRoleModal(false);
+        return true;
+      }
+      Alert.alert(
+        'Leave Match?',
+        'Your match is still in progress. Are you sure you want to return to Home?',
+        [
+          { text: 'Stay', style: 'cancel' },
+          {
+            text: 'Leave',
+            style: 'destructive',
+            onPress: () => {
+              useGameStore.getState().leaveRoom();
+              navigation.replace('Home');
+            },
+          },
+        ]
+      );
+      return true;
+    });
+    return () => sub.remove();
+  }, [showChatModal, showRoleModal, navigation]);
 
   // Request authoritative match snapshot on mount if not yet hydrated
   useEffect(() => {
@@ -123,27 +156,28 @@ export function GameplayScreen(): React.ReactElement {
   }, [matchSnapshot?.players, currentRoom]);
 
   const objectiveHint = useMemo(() => {
-    if (!alive) return 'Eliminated — observing public phases';
+    if (!alive) return 'You are watching from the shadows.';
     switch (currentPhase) {
       case 'role-assignment':
       case 'role-reveal':
-        return 'Review your private role before Night begins';
+        return 'Unseal your dossier before nightfall.';
       case 'night':
         return availableNightActions.length > 0
-          ? 'Select a target for your night ability'
-          : 'No night action — wait for morning';
+          ? 'Choose your target under cover of night.'
+          : 'The city sleeps. Await daybreak.';
       case 'dawn':
       case 'morning':
-        return 'Review overnight outcomes';
+        return 'A new day breaks over the city.';
       case 'discussion':
-        return 'Discuss clues and share suspicions';
+        return 'Discuss who might be responsible.';
       case 'voting':
+        return 'Who do you suspect?';
       case 'revoting':
-        return 'Cast your vote or abstain';
+        return 'Break the tie among the remaining suspects.';
       case 'elimination':
-        return 'Town verdict announced';
+        return 'The town has reached its verdict.';
       default:
-        return 'Match in progress';
+        return 'Gather your thoughts.';
     }
   }, [alive, currentPhase, availableNightActions.length]);
 
@@ -299,43 +333,55 @@ export function GameplayScreen(): React.ReactElement {
     }
   };
 
+  const scrimHeight = Math.max(insets.top + 48, 84);
+
   return (
     <View
       style={{
         flex: 1,
         backgroundColor: Theme.semanticColors.background,
-        paddingTop: insets.top,
-        paddingBottom: insets.bottom,
       }}
     >
-      {/* Restrained atmospheric backdrop */}
-      <View style={[StyleSheet.absoluteFillObject, { opacity: 0.22 }]} pointerEvents="none">
-        <NoirScene variant={sceneVariant} height={220} />
+      {/* Full-window edge-to-edge atmospheric backdrop */}
+      <View style={[StyleSheet.absoluteFillObject, { opacity: 0.34 }]} pointerEvents="none">
+        <NoirScene variant={sceneVariant} height={280} />
         <AtmosphericVfx
           variant={currentPhase === 'night' ? 'rain' : 'motes'}
-          height={220}
+          height={280}
           paused={reducedMotion}
         />
       </View>
 
-      {/* Top authoritative header + objective strip */}
+      {/* Subtle continuous top scrim for status-bar icon legibility (no horizontal seam) */}
+      <View
+        style={{
+          position: 'absolute',
+          top: 0,
+          left: 0,
+          right: 0,
+          height: scrimHeight,
+        }}
+        pointerEvents="none"
+      >
+        <Svg width="100%" height={scrimHeight}>
+          <Defs>
+            <LinearGradient id="gameplay_top_scrim" x1="0%" y1="0%" x2="0%" y2="100%">
+              <Stop offset="0%" stopColor="#08090C" stopOpacity="0.72" />
+              <Stop offset="60%" stopColor="#08090C" stopOpacity="0.26" />
+              <Stop offset="100%" stopColor="#08090C" stopOpacity="0" />
+            </LinearGradient>
+          </Defs>
+          <Rect x="0" y="0" width="100%" height={scrimHeight} fill="url(#gameplay_top_scrim)" />
+        </Svg>
+      </View>
+
+      {/* Top authoritative header */}
       <MatchHeader
         phase={currentPhase}
         round={round}
         phaseEndsAt={phaseEndsAt}
-        myRole={
-          currentPhase === 'role-assignment' || currentPhase === 'role-reveal'
-            ? null
-            : myRole
-        }
-        myFaction={
-          currentPhase === 'role-assignment' || currentPhase === 'role-reveal'
-            ? null
-            : myFaction
-        }
         alive={alive}
         objectiveHint={objectiveHint}
-        onPressRole={() => setShowRoleModal(true)}
       />
 
       {/* Main phase body */}
@@ -343,48 +389,20 @@ export function GameplayScreen(): React.ReactElement {
         {renderPhaseBody()}
       </Animated.View>
 
-      {/* Persistent non-overlapping footer */}
-      <View
-        style={{
-          flexDirection: 'row',
-          alignItems: 'center',
-          gap: Theme.spacing.sm,
-          paddingHorizontal: Theme.spacing.lg,
-          paddingVertical: Theme.spacing.sm,
-          borderTopWidth: Theme.borderWidth.hairline,
-          borderTopColor: Theme.semanticColors.borderSubtle,
-          backgroundColor: Theme.semanticColors.background,
-        }}
-      >
-        <View style={{ flex: 1 }}>
-          <MicrophoneControl
-            muted={microphoneMuted}
-            connected={microphoneConnected}
-            speaking={myPlayerId ? speakingPlayers.has(myPlayerId) : false}
-            onToggle={() => handleContextualMicToggle(setMicrophoneMuted).catch(() => {})}
-            permission={voicePermission}
-            size="sm"
-          />
-        </View>
-
-        <Button
-          variant="secondary"
-          size="sm"
-          label={totalPublicMessages > 0 ? `Chat (${totalPublicMessages})` : 'Chat'}
-          icon={<Icon name="forum" size="sm" color="ivory" />}
-          onPress={() => setShowChatModal(true)}
-        />
-
-        {myRole && (
-          <Button
-            variant="secondary"
-            size="sm"
-            label="My Role"
-            icon={<Icon name="eye" size="sm" color="brandPrimary" />}
-            onPress={() => setShowRoleModal(true)}
-          />
-        )}
-      </View>
+      {/* Unified shared GameplayControlBar */}
+      <GameplayControlBar
+        micMuted={microphoneMuted}
+        micConnected={microphoneConnected}
+        micSpeaking={myPlayerId ? speakingPlayers.has(myPlayerId) : false}
+        voicePermission={voicePermission}
+        voiceConnectionState={voiceConnectionState}
+        unreadChatCount={totalPublicMessages}
+        hasRole={Boolean(myRole)}
+        onToggleMic={() => handleContextualMicToggle(setMicrophoneMuted).catch(() => {})}
+        onOpenChat={() => setShowChatModal(true)}
+        onOpenRole={() => setShowRoleModal(true)}
+        reducedMotion={reducedMotion}
+      />
 
       {/* Private Role Dossier Modal */}
       <Modal

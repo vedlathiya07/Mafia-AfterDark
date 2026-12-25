@@ -9,6 +9,7 @@ import { NavigationContainer, DarkTheme as NavigationDarkTheme } from '@react-na
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useTranslation } from 'react-i18next';
 import { useProfileStore, selectIsOnboarded } from '../store/profileStore';
 import { useGameStore } from '../store/gameStore';
 import { Theme } from '../theme';
@@ -75,6 +76,7 @@ const darkTheme = {
 
 function GameTabNavigator(): React.ReactElement {
   const insets = useSafeAreaInsets();
+  const { t } = useTranslation();
   const bottomInset = Math.max(insets.bottom, 8);
 
   return (
@@ -103,7 +105,7 @@ function GameTabNavigator(): React.ReactElement {
         name="HomeTab"
         component={HomeScreen}
         options={{
-          tabBarLabel: 'Home',
+          tabBarLabel: t('common.back') === 'वापस' ? 'होम' : t('common.back') === 'પાછા' ? 'હોમ' : 'Home',
           tabBarIcon: ({ focused, color }) => (
             <Icon name={focused ? 'home' : 'home'} size="md" color={color as any} />
           ),
@@ -113,7 +115,7 @@ function GameTabNavigator(): React.ReactElement {
         name="RoleLibraryTab"
         component={RoleLibraryScreen}
         options={{
-          tabBarLabel: 'Roles',
+          tabBarLabel: t('home.roleLibrary'),
           tabBarIcon: ({ focused, color }) => (
             <Icon name={focused ? 'book-open' : 'book-open'} size="md" color={color as any} />
           ),
@@ -123,7 +125,7 @@ function GameTabNavigator(): React.ReactElement {
         name="ProfileTab"
         component={ProfileScreen}
         options={{
-          tabBarLabel: 'Profile',
+          tabBarLabel: t('home.profile'),
           tabBarIcon: ({ focused, color }) => (
             <Icon name={focused ? 'account' : 'account'} size="md" color={color as any} />
           ),
@@ -133,7 +135,7 @@ function GameTabNavigator(): React.ReactElement {
         name="SettingsTab"
         component={SettingsScreen}
         options={{
-          tabBarLabel: 'Settings',
+          tabBarLabel: t('home.settings'),
           tabBarIcon: ({ focused, color }) => (
             <Icon name={focused ? 'cog' : 'cog'} size="md" color={color as any} />
           ),
@@ -172,7 +174,7 @@ export function AppNavigator(): React.ReactElement {
     const unsub = useProfileStore.persist?.onFinishHydration?.(() => {
       setHydrated(true);
     });
-    const fallback = setTimeout(() => setHydrated(true), 120);
+    const fallback = setTimeout(() => setHydrated(true), 1500);
     return () => {
       unsub?.();
       clearTimeout(fallback);

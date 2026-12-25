@@ -21,9 +21,31 @@ class AudioModule(private val reactContext: ReactApplicationContext) :
         reactContext.getSystemService(Context.AUDIO_SERVICE) as AudioManager
     private var focusRequest: AudioFocusRequest? = null
     private var musicPlayer: MediaPlayer? = null
+    private var fadingOutPlayer: MediaPlayer? = null
     private var currentMusicRes: String? = null
-    private var musicVolume: Float = 0.6f
+    private var musicVolume: Float = 0.72f
     private var isDucked: Boolean = false
+    private val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())
+
+    private val focusChangeListener = AudioManager.OnAudioFocusChangeListener { focusChange ->
+        when (focusChange) {
+            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> {
+                isDucked = true
+                applyEffectiveMusicVolume()
+            }
+            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> {
+                pauseMusic()
+            }
+            AudioManager.AUDIOFOCUS_GAIN -> {
+                isDucked = false
+                applyEffectiveMusicVolume()
+                resumeMusic()
+            }
+            AudioManager.AUDIOFOCUS_LOSS -> {
+                pauseMusic()
+            }
+        }
+    }
 
     private val soundPool: SoundPool = SoundPool.Builder()
         .setMaxStreams(6)
@@ -61,8 +83,9 @@ class AudioModule(private val reactContext: ReactApplicationContext) :
                     .setUsage(AudioAttributes.USAGE_GAME)
                     .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
                     .build()
-                val req = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
+                val req = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
                     .setAudioAttributes(attrs)
+                    .setOnAudioFocusChangeListener(focusChangeListener)
                     .build()
                 focusRequest = req
                 val granted = audioManager.requestAudioFocus(req) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
@@ -70,9 +93,9 @@ class AudioModule(private val reactContext: ReactApplicationContext) :
             } else {
                 @Suppress("DEPRECATION")
                 val granted = audioManager.requestAudioFocus(
-                    null,
+                    focusChangeListener,
                     AudioManager.STREAM_MUSIC,
-                    AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK
+                    AudioManager.AUDIOFOCUS_GAIN
                 ) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
                 promise.resolve(granted)
             }
@@ -126,6 +149,25 @@ class AudioModule(private val reactContext: ReactApplicationContext) :
     }
 
     @ReactMethod
+    fun preloadSfx(resourceNames: com.facebook.react.bridge.ReadableArray, promise: Promise) {
+        try {
+            for (i in 0 until resourceNames.size()) {
+                val name = resourceNames.getString(i) ?: continue
+                if (!loadedSounds.containsKey(name)) {
+                    val resId = reactContext.resources.getIdentifier(name, "raw", reactContext.packageName)
+                    if (resId != 0) {
+                        val sampleId = soundPool.load(reactContext, resId, 1)
+                        loadedSounds[name] = sampleId
+                    }
+                }
+            }
+            promise.resolve(true)
+        } catch (e: Exception) {
+            promise.resolve(false)
+        }
+    }
+
+    @ReactMethod
     fun playMusic(resourceName: String, volume: Double, loop: Boolean, promise: Promise) {
         try {
             val vol = volume.toFloat().coerceIn(0f, 1f)
@@ -135,7 +177,6 @@ class AudioModule(private val reactContext: ReactApplicationContext) :
                 promise.resolve(true)
                 return
             }
-            stopMusicInternal()
             val resId = reactContext.resources.getIdentifier(
                 resourceName,
                 "raw",
@@ -145,26 +186,63 @@ class AudioModule(private val reactContext: ReactApplicationContext) :
                 promise.resolve(false)
                 return
             }
-            val player = MediaPlayer.create(reactContext, resId)
-            if (player == null) {
+            val nextPlayer = MediaPlayer.create(reactContext, resId)
+            if (nextPlayer == null) {
                 promise.resolve(false)
                 return
             }
-            player.setAudioAttributes(
+            nextPlayer.setAudioAttributes(
                 AudioAttributes.Builder()
                     .setUsage(AudioAttributes.USAGE_MEDIA)
                     .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
                     .build()
             )
-            player.isLooping = loop
-            musicPlayer = player
+            nextPlayer.isLooping = loop
+
+            val oldPlayer = musicPlayer
+            musicPlayer = nextPlayer
             currentMusicRes = resourceName
-            applyEffectiveMusicVolume()
-            player.start()
+
+            if (oldPlayer != null && oldPlayer.isPlaying) {
+                // Smooth 400ms crossfade
+                try { fadingOutPlayer?.release() } catch (_: Exception) {}
+                fadingOutPlayer = oldPlayer
+                nextPlayer.setVolume(0f, 0f)
+                nextPlayer.start()
+                val steps = 8
+                val stepMs = 50L
+                for (step in 1..steps) {
+                    val frac = step.toFloat() / steps.toFloat()
+                    mainHandler.postDelayed({
+                        val targetVol = if (isDucked) musicVolume * 0.28f else musicVolume
+                        try { nextPlayer.setVolume(targetVol * frac, targetVol * frac) } catch (_: Exception) {}
+                        try { oldPlayer.setVolume(targetVol * (1f - frac), targetVol * (1f - frac)) } catch (_: Exception) {}
+                        if (step == steps) {
+                            try {
+                                oldPlayer.stop()
+                                oldPlayer.release()
+                            } catch (_: Exception) {}
+                            if (fadingOutPlayer == oldPlayer) fadingOutPlayer = null
+                        }
+                    }, step * stepMs)
+                }
+            } else {
+                stopPlayerQuietly(oldPlayer)
+                applyEffectiveMusicVolume()
+                nextPlayer.start()
+            }
             promise.resolve(true)
         } catch (e: Exception) {
             promise.resolve(false)
         }
+    }
+
+    private fun stopPlayerQuietly(player: MediaPlayer?) {
+        if (player == null) return
+        try {
+            player.stop()
+            player.release()
+        } catch (_: Exception) {}
     }
 
     @ReactMethod

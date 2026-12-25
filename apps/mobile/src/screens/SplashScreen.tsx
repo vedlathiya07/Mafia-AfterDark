@@ -17,7 +17,7 @@ import { useTranslation } from 'react-i18next';
 import { Box, Text } from '../components/primitives';
 import { Theme, Easings } from '../theme';
 import { useProfileStore, selectIsOnboarded } from '../store/profileStore';
-import { SessionStorage } from '../storage/MMKVStorage';
+import { SessionStorage, restoreProfileBackupIfMissing } from '../storage/MMKVStorage';
 import { socketService } from '../services/socketService';
 
 let hasPlayedColdSplash = false;
@@ -82,23 +82,38 @@ export function SplashScreen(): React.ReactElement {
   };
 
   useEffect(() => {
-    if (hasPlayedColdSplash) {
-      navigateNext();
-      return;
-    }
+    if (!hasHydrated) return;
 
-    if (!reducedMotion) {
-      titleOpacity.value = withTiming(1, { duration: 380, easing: Easings.smoothOut });
-      titleScale.value = withTiming(1, { duration: 420, easing: Easings.cinematic });
-      lineWidth.value = withDelay(120, withTiming(96, { duration: 380, easing: Easings.cinematic }));
-      subtitleOpacity.value = withDelay(220, withTiming(1, { duration: 340, easing: Easings.smoothOut }));
-    }
+    const runSplash = async () => {
+      if (!selectIsOnboarded(useProfileStore.getState())) {
+        const backupState = await restoreProfileBackupIfMissing();
+        if (backupState) {
+          useProfileStore.setState({
+            ...backupState,
+            _hasHydrated: true,
+          });
+        }
+      }
 
-    const delayMs = reducedMotion ? 100 : 320;
-    const timer = setTimeout(() => {
-      navigateNext();
-    }, delayMs);
-    return () => clearTimeout(timer);
+      if (hasPlayedColdSplash) {
+        navigateNext();
+        return;
+      }
+
+      if (!reducedMotion) {
+        titleOpacity.value = withTiming(1, { duration: 380, easing: Easings.smoothOut });
+        titleScale.value = withTiming(1, { duration: 420, easing: Easings.cinematic });
+        lineWidth.value = withDelay(120, withTiming(96, { duration: 380, easing: Easings.cinematic }));
+        subtitleOpacity.value = withDelay(220, withTiming(1, { duration: 340, easing: Easings.smoothOut }));
+      }
+
+      const delayMs = reducedMotion ? 100 : 320;
+      setTimeout(() => {
+        navigateNext();
+      }, delayMs);
+    };
+
+    runSplash();
   }, [hasHydrated]);
 
   return (

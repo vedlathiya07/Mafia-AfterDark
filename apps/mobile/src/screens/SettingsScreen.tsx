@@ -6,6 +6,7 @@
 import React, { useState } from 'react';
 import { View, TouchableOpacity } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
+import { useTranslation } from 'react-i18next';
 import { Text, Button, Icon, Slider, Input, Switch, ScreenContainer } from '../components/primitives';
 import { Theme } from '../theme';
 import { useProfileStore } from '../store/profileStore';
@@ -23,6 +24,7 @@ const LANGUAGES: Array<{ code: SupportedLanguage; name: string; nativeName: stri
 
 export function SettingsScreen(): React.ReactElement {
   const navigation = useNavigation();
+  const { t } = useTranslation();
   const { audioSettings, updateAudioSettings, profile, updateLanguage } = useProfileStore();
   const [serverUrlInput, setServerUrlInput] = useState(socketService.getServerUrl());
   const [serverSaved, setServerSaved] = useState(false);
@@ -80,7 +82,7 @@ export function SettingsScreen(): React.ReactElement {
           }}
         >
           <Text variant="screenTitleSmall" color="textPrimary">
-            Settings
+            {t('home.settings')}
           </Text>
           <Text variant="bodySmall" color="textSecondary" style={{ marginTop: 2 }}>
             Audio, language, accessibility & server connection
@@ -92,13 +94,14 @@ export function SettingsScreen(): React.ReactElement {
         {/* Language */}
         <View>
           <Text variant="sectionHeadingSmall" color="brandPrimary" style={{ marginBottom: Theme.spacing.sm }}>
-            Language
+            {t('settings.language')}
           </Text>
           {LANGUAGES.map((lang, idx) => {
             const selected = currentLanguage === lang.code;
             return (
               <TouchableOpacity
                 key={lang.code}
+                testID={`settings-lang-${lang.code}`}
                 onPress={() => handleLanguageChange(lang.code)}
                 activeOpacity={0.7}
                 style={{
@@ -134,12 +137,12 @@ export function SettingsScreen(): React.ReactElement {
           }}
         >
           <Text variant="sectionHeadingSmall" color="brandPrimary">
-            Audio & Narration
+            {t('settings.audio')}
           </Text>
 
           <View>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 4 }}>
-              <Text variant="body" color="textPrimary">Music & Ambience</Text>
+              <Text variant="body" color="textPrimary">{t('settings.musicVolume')}</Text>
               <Text variant="bodySmall" color="textSecondary">
                 {Math.round((audioSettings?.musicVolume ?? 0.6) * 100)}%
               </Text>
@@ -152,7 +155,7 @@ export function SettingsScreen(): React.ReactElement {
 
           <View>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 4 }}>
-              <Text variant="body" color="textPrimary">Sound Effects</Text>
+              <Text variant="body" color="textPrimary">{t('settings.sfxVolume')}</Text>
               <Text variant="bodySmall" color="textSecondary">
                 {Math.round((audioSettings?.sfxVolume ?? 0.8) * 100)}%
               </Text>
@@ -165,7 +168,7 @@ export function SettingsScreen(): React.ReactElement {
 
           <View>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 4 }}>
-              <Text variant="body" color="textPrimary">Moderator TTS Voice</Text>
+              <Text variant="body" color="textPrimary">{t('settings.moderatorVolume')}</Text>
               <Text variant="bodySmall" color="textSecondary">
                 {Math.round((audioSettings?.moderatorVolume ?? 0.9) * 100)}%
               </Text>
@@ -178,7 +181,7 @@ export function SettingsScreen(): React.ReactElement {
 
           <View>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 4 }}>
-              <Text variant="body" color="textPrimary">Voice Chat Volume</Text>
+              <Text variant="body" color="textPrimary">{t('settings.voiceVolume')}</Text>
               <Text variant="bodySmall" color="textSecondary">
                 {Math.round((audioSettings?.voiceVolume ?? 1.0) * 100)}%
               </Text>
@@ -198,7 +201,7 @@ export function SettingsScreen(): React.ReactElement {
             }}
           >
             <View style={{ flex: 1, marginRight: Theme.spacing.md }}>
-              <Text variant="body" color="textPrimary">Reduced Motion</Text>
+              <Text variant="body" color="textPrimary">{t('settings.reducedMotion')}</Text>
               <Text variant="bodyXSmall" color="textMuted">Minimize transition and reveal animations</Text>
             </View>
             <Switch

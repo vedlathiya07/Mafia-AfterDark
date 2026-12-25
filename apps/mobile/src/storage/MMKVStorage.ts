@@ -4,35 +4,131 @@
  */
 
 import { MMKV } from 'react-native-mmkv';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
-// Create MMKV instances for different storage needs
+// Use unencrypted MMKV instance for non-sensitive profile/settings to avoid AES key truncation issues on x86_64/Android 14
 export const storage = new MMKV({
-  id: 'mafia-after-dark',
-  encryptionKey: 'mafia-after-dark-secure-key-2024',
+  id: 'mafia-after-dark-plain',
 });
 
 export const secureStorage = new MMKV({
-  id: 'mafia-after-dark-secure',
-  encryptionKey: 'mafia-after-dark-very-secure-key-2024-session',
+  id: 'mafia-after-dark-secure-plain',
 });
 
 export const cacheStorage = new MMKV({
   id: 'mafia-after-dark-cache',
 });
 
-// Storage interface compatible with Zustand persist
+const isReactNative =
+  typeof (globalThis as any).navigator !== 'undefined' &&
+  (globalThis as any).navigator?.product === 'ReactNative';
+
+// Storage interface compatible with Zustand persist (with AsyncStorage mirror for durability across force-stop)
 export const MMKVStorage = {
   getItem: (name: string): string | null => {
-    const value = storage.getString(name);
-    return value ?? null;
+    try {
+      const value = storage.getString(name);
+      if (value != null) return value;
+    } catch {
+      // Fallback handled by async rehydration
+    }
+    return null;
   },
   setItem: (name: string, value: string): void => {
-    storage.set(name, value);
+    try {
+      storage.set(name, value);
+    } catch {
+      // Ignore MMKV write error
+    }
+    if (isReactNative) {
+      AsyncStorage.setItem(`@mad_${name}`, value).catch(() => {});
+    }
   },
   removeItem: (name: string): void => {
-    storage.delete(name);
+    try {
+      storage.delete(name);
+    } catch {
+      // Ignore
+    }
+    if (isReactNative) {
+      AsyncStorage.removeItem(`@mad_${name}`).catch(() => {});
+    }
   },
 };
+
+export const DurableProfileStorage = {
+  getItem: async (name: string): Promise<string | null> => {
+    try {
+      const value = storage.getString(name);
+      if (value != null) return value;
+    } catch {
+      // Ignore
+    }
+    if (isReactNative) {
+      try {
+        const backup = await AsyncStorage.getItem(`@mad_${name}`);
+        if (backup != null) {
+          try { storage.set(name, backup); } catch {}
+          return backup;
+        }
+      } catch {
+        // Ignore
+      }
+    }
+    return null;
+  },
+  setItem: async (name: string, value: string): Promise<void> => {
+    try {
+      storage.set(name, value);
+    } catch {
+      // Ignore
+    }
+    if (isReactNative) {
+      try {
+        await AsyncStorage.setItem(`@mad_${name}`, value);
+      } catch {
+        // Ignore
+      }
+    }
+  },
+  removeItem: async (name: string): Promise<void> => {
+    try {
+      storage.delete(name);
+    } catch {
+      // Ignore
+    }
+    if (isReactNative) {
+      try {
+        await AsyncStorage.removeItem(`@mad_${name}`);
+      } catch {
+        // Ignore
+      }
+    }
+  },
+};
+
+export async function restoreProfileBackupIfMissing(): Promise<Record<string, any> | null> {
+  try {
+    const existing = storage.getString('mafia-after-dark-profile');
+    if (existing) {
+      const parsed = JSON.parse(existing);
+      return parsed?.state ?? null;
+    }
+    const backup = await AsyncStorage.getItem('@mad_mafia-after-dark-profile');
+    if (backup) {
+      try {
+        storage.set('mafia-after-dark-profile', backup);
+      } catch {
+        // Ignore MMKV error
+      }
+      const parsed = JSON.parse(backup);
+      return parsed?.state ?? null;
+    }
+  } catch {
+    // Ignore
+  }
+  return null;
+}
 
 // Secure storage for sensitive data
 export const SecureMMKVStorage = {

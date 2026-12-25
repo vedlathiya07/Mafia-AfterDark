@@ -37,19 +37,19 @@ const ACTION_META: Record<
   { title: string; subtitle: string; verb: string; icon: IconName }
 > = {
   'doctor-protect': {
-    title: 'Protect a Player',
+    title: 'Who will you protect?',
     subtitle: 'Choose someone to guard tonight. They cannot be eliminated while protected.',
     verb: 'Protect',
     icon: 'shield',
   },
   'police-investigate': {
-    title: 'Investigate a Player',
+    title: 'Who will you investigate?',
     subtitle: 'Uncover whether your suspect belongs to Town, Mafia, or Neutral.',
     verb: 'Investigate',
     icon: 'magnify',
   },
   'mafia-kill': {
-    title: 'Choose a Target',
+    title: "Choose tonight's target.",
     subtitle: 'Select a target for the Mafia elimination tonight.',
     verb: 'Eliminate',
     icon: 'dagger',
@@ -304,11 +304,12 @@ export function NightPhaseView({
         </Box>
       )}
 
-      {/* Target grid */}
+      {/* Adaptive Target Grid */}
       {requiresTarget && (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: Theme.spacing.sm }}>
           {targetPlayers.map((player) => {
             const isSelected = selectedTarget === player.id;
+            const largeCards = targetPlayers.length <= 6;
             return (
               <TouchableOpacity
                 key={player.id}
@@ -316,10 +317,12 @@ export function NightPhaseView({
                 activeOpacity={0.75}
                 style={{
                   width: '48.5%',
-                  flexDirection: 'row',
+                  flexDirection: largeCards ? 'column' : 'row',
                   alignItems: 'center',
+                  justifyContent: largeCards ? 'center' : 'flex-start',
                   gap: Theme.spacing.sm,
-                  padding: Theme.spacing.md,
+                  paddingVertical: largeCards ? Theme.spacing.lg : Theme.spacing.md,
+                  paddingHorizontal: Theme.spacing.md,
                   backgroundColor: isSelected
                     ? Theme.semanticColors.brandPrimary + '22'
                     : Theme.semanticColors.surface,
@@ -331,21 +334,29 @@ export function NightPhaseView({
                 }}
               >
                 <Avatar
-                  size="sm"
+                  size={largeCards ? 'lg' : 'sm'}
                   initials={player.initials}
                   avatar={player.avatar as any}
                   status="alive"
                 />
-                <View style={{ flex: 1, minWidth: 0 }}>
+                <View style={{ flex: largeCards ? 0 : 1, minWidth: 0, alignItems: largeCards ? 'center' : 'flex-start' }}>
                   <Text
-                    variant="bodySmall"
-                    style={{ color: Theme.semanticColors.textPrimary, fontWeight: isSelected ? '600' : '400' }}
+                    variant="body"
+                    style={{
+                      color: Theme.semanticColors.textPrimary,
+                      fontWeight: isSelected ? '600' : '500',
+                      textAlign: largeCards ? 'center' : 'left',
+                    }}
                     numberOfLines={1}
                   >
                     {player.nickname}
                   </Text>
                 </View>
-                {isSelected && <Icon name="check" size="sm" color="brandPrimary" />}
+                {isSelected && (
+                  <View style={largeCards ? { position: 'absolute', top: 10, right: 10 } : undefined}>
+                    <Icon name="check" size="sm" color="brandPrimary" />
+                  </View>
+                )}
               </TouchableOpacity>
             );
           })}

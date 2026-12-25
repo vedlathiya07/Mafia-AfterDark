@@ -55,7 +55,7 @@ export function ResultsScreen(): React.ReactElement {
     clearGameResults,
   } = useGameStore();
 
-  const [showFullReveal, setShowFullReveal] = useState(false);
+  const [showFullReveal, setShowFullReveal] = useState(true);
   const [selectedPlayer, setSelectedPlayer] = useState<string | null>(null);
 
   // Animations
@@ -266,9 +266,9 @@ export function ResultsScreen(): React.ReactElement {
   };
 
   return (
-    <View style={[styles.container, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
-      {/* Atmospheric faction scene */}
-      <Animated.View style={[animatedBackgroundStyle, styles.backgroundOverlay, { opacity: 0.35 }]} pointerEvents="none">
+    <View style={styles.container}>
+      {/* Full-bleed edge-to-edge atmospheric faction scene */}
+      <Animated.View style={[animatedBackgroundStyle, styles.backgroundOverlay, { opacity: 0.45 }]} pointerEvents="none">
         <NoirScene
           variant={
             winningFaction === 'town'
@@ -279,31 +279,28 @@ export function ResultsScreen(): React.ReactElement {
               ? 'assassin-victory'
               : 'draw'
           }
-          height={190}
+          height={260}
         />
       </Animated.View>
 
       {/* Main content */}
       <ScrollView
         style={{ flex: 1 }}
-        contentContainerStyle={[styles.scrollContent, { paddingTop: Theme.spacing.xl }]}
+        contentContainerStyle={[styles.scrollContent, { paddingTop: insets.top + Theme.spacing.xl }]}
         showsVerticalScrollIndicator={false}
       >
-          {/* Victory icon */}
+          {/* Victory crest */}
           <Animated.View style={animatedVictoryIconStyle}>
             <Box
-              w={120}
-              h={120}
-              rounded="lg"
-              bg="surfaceElevated"
+              w={84}
+              h={84}
+              rounded="round"
               align="center"
               justify="center"
               style={{
-                shadowColor: victoryColor,
-                shadowOffset: { width: 0, height: 0 },
-                shadowOpacity: 0.5,
-                shadowRadius: 40,
-                elevation: 20,
+                borderWidth: 1.5,
+                borderColor: victoryColor,
+                backgroundColor: 'rgba(13, 15, 20, 0.72)',
               }}
             >
               <Icon name={victoryIcon} size="xxl" color={victoryColor} />
@@ -478,56 +475,34 @@ export function ResultsScreen(): React.ReactElement {
                     >
                       <Avatar
                         size="md"
-                        avatar={player.avatar}
-                        initials={player.initials}
+                        avatar={player.avatar || 'detective'}
+                        initials={player.initials || player.nickname?.slice(0, 2) || 'P'}
                         faction={player.faction}
                         status={player.alive ? 'alive' : 'eliminated'}
                       />
                       <Box style={{ flex: 1, marginLeft: Theme.spacing.md }}>
-                        <Box style={{ flexDirection: 'row', alignItems: 'center', gap: Theme.spacing.sm, flexWrap: 'wrap' }}>
-                          <Text variant="body" style={{ color: Theme.semanticColors.textPrimary }}>
-                            {player.nickname}
+                        <Text variant="body" style={{ color: Theme.semanticColors.textPrimary, fontWeight: '600' }}>
+                          {player.nickname}
+                        </Text>
+                        {showFullReveal ? (
+                          <Text
+                            variant="bodySmall"
+                            style={{ color: getFactionColor(player.faction), marginTop: 2 }}
+                          >
+                            {getRoleLabel(player.role)} · {getFactionLabel(player.faction)} · {player.alive ? 'Survived' : 'Eliminated'}
                           </Text>
-                          {showFullReveal && (
-                            <>
-                              <Box
-                                style={{
-                                  paddingHorizontal: Theme.spacing.sm,
-                                  paddingVertical: 2,
-                                  backgroundColor: getFactionColor(player.faction) + '20',
-                                  borderRadius: Theme.borderRadius.xs,
-                                  borderWidth: Theme.borderWidth.hairline,
-                                  borderColor: getFactionColor(player.faction),
-                                }}
-                              >
-                                <Text variant="labelXSmall" style={{ color: getFactionColor(player.faction), fontWeight: '600', textTransform: 'uppercase' }}>
-                                  {getFactionLabel(player.faction)}
-                                </Text>
-                              </Box>
-                              <Box
-                                style={{
-                                  paddingHorizontal: Theme.spacing.sm,
-                                  paddingVertical: 2,
-                                  backgroundColor: getFactionColor(player.faction) + '20',
-                                  borderRadius: Theme.borderRadius.xs,
-                                  borderWidth: Theme.borderWidth.hairline,
-                                  borderColor: getFactionColor(player.faction),
-                                }}
-                              >
-                                <Text variant="labelXSmall" style={{ color: getFactionColor(player.faction), fontWeight: '600' }}>
-                                  {getRoleLabel(player.role)}
-                                </Text>
-                              </Box>
-                            </>
-                          )}
-                          {!showFullReveal && (
-                            <Icon name="chevron-right" size="md" color="textMuted" />
-                          )}
-                        </Box>
-                        {getPlayerPersonalVictory(player.id) && (
-                          <Icon name="trophy" size="md" color="brandPrimary" />
+                        ) : (
+                          <Text variant="labelXSmall" style={{ color: Theme.semanticColors.textMuted, marginTop: 2 }}>
+                            Tap to inspect
+                          </Text>
                         )}
                       </Box>
+                      {getPlayerPersonalVictory(player.id) && (
+                        <Icon name="trophy" size="md" color="brandPrimary" />
+                      )}
+                      {!showFullReveal && (
+                        <Icon name="chevron-right" size="md" color="textMuted" />
+                      )}
                     </TouchableOpacity>
                   ))}
               </Box>
@@ -537,7 +512,7 @@ export function ResultsScreen(): React.ReactElement {
         </ScrollView>
 
       {/* Persistent safe-area-aware footer */}
-      <Animated.View style={[animatedButtonsStyle, styles.footer]}>
+      <Animated.View style={[animatedButtonsStyle, styles.footer, { paddingBottom: Math.max(insets.bottom, Theme.spacing.md) }]}>
         <Button
           variant="primary"
           size="lg"

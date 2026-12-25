@@ -4,7 +4,8 @@
  */
 
 import React, { memo } from 'react';
-import { ViewStyle, StyleProp, ImageSourcePropType, TouchableOpacity, Image } from 'react-native';
+import { View, ViewStyle, StyleProp, ImageSourcePropType, TouchableOpacity, Image } from 'react-native';
+import { AvatarPortrait, isNoirAvatarId } from '../../artwork/AvatarPortraits';
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
@@ -135,7 +136,8 @@ export const Avatar = memo(
     // Only treat object/require assets as Image sources; string avatar IDs render their cosmetic icon
     const rawSource = source ?? avatar;
     const imageSource = rawSource && typeof rawSource === 'object' ? rawSource : undefined;
-    const avatarIcon = resolveAvatarIcon(rawSource);
+    const noirAvatarId = isNoirAvatarId(rawSource) ? rawSource : undefined;
+    const avatarIcon = noirAvatarId ? undefined : resolveAvatarIcon(rawSource);
     const theme = Theme as any;
     const dimension = SIZE_MAP[size];
     const ringWidth = RING_SIZE[size];
@@ -221,6 +223,18 @@ export const Avatar = memo(
           resizeMode: 'cover',
         }}
       />
+    ) : noirAvatarId ? (
+      <View
+        style={{
+          width: dimension,
+          height: dimension,
+          borderRadius,
+          overflow: 'hidden',
+          opacity: status === 'eliminated' ? 0.55 : 1,
+        }}
+      >
+        <AvatarPortrait avatarId={noirAvatarId} size={dimension} />
+      </View>
     ) : avatarIcon ? (
       <Box
         w={dimension}

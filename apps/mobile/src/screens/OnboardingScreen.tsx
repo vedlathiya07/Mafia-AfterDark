@@ -18,9 +18,10 @@ import Animated, {
   useAnimatedStyle,
   withTiming,
 } from 'react-native-reanimated';
+import Svg, { Defs, LinearGradient, Stop, Rect } from 'react-native-svg';
 import { Text, Input, Button, Icon, Avatar, ScreenContainer } from '../components/primitives';
 import { IconName } from '../components/primitives/Icon';
-import { NoirScene } from '../artwork';
+import { NoirScene, AtmosphericVfx } from '../artwork';
 import { Theme, Easings } from '../theme';
 import { useProfileStore } from '../store/profileStore';
 import { markColdSplashPlayed } from './SplashScreen';
@@ -117,21 +118,42 @@ export function OnboardingScreen(): React.ReactElement {
     completeOnboarding(fallbackName);
   };
 
+  const onboardingBackdrop = (
+    <View style={{ flex: 1, backgroundColor: Theme.semanticColors.background }}>
+      <NoirScene variant="city-skyline" height={240} />
+      <AtmosphericVfx variant="rain" height={240} />
+      <View style={{ position: 'absolute', top: 120, left: 0, right: 0, height: 140 }}>
+        <Svg width="100%" height={140}>
+          <Defs>
+            <LinearGradient id="onboard_fade" x1="0%" y1="0%" x2="0%" y2="100%">
+              <Stop offset="0%" stopColor={Theme.semanticColors.background} stopOpacity="0" />
+              <Stop offset="70%" stopColor={Theme.semanticColors.background} stopOpacity="0.88" />
+              <Stop offset="100%" stopColor={Theme.semanticColors.background} stopOpacity="1" />
+            </LinearGradient>
+          </Defs>
+          <Rect x="0" y="0" width="100%" height={140} fill="url(#onboard_fade)" />
+        </Svg>
+      </View>
+    </View>
+  );
+
   return (
-    <ScreenContainer edges={['top', 'bottom']} scroll horizontalPadding={Theme.spacing.xl}>
+    <ScreenContainer
+      edges={['top', 'bottom']}
+      scroll
+      horizontalPadding={Theme.spacing.xl}
+      backgroundLayer={onboardingBackdrop}
+    >
       <Animated.View style={[styles.root, animatedStyle]}>
-        {/* Compact Noir Identity */}
-        <View style={styles.identityBanner}>
-          <NoirScene variant="city-skyline" height={112} />
-          <View style={styles.identityOverlay}>
-            <Text variant="labelXSmall" style={styles.eyebrow}>
-              SECRET SOCIETY
-            </Text>
-            <Text variant="screenTitle" style={styles.brandTitle}>
-              Mafia: After Dark
-            </Text>
-            <View style={styles.goldRule} />
-          </View>
+        {/* Seamless Noir Identity */}
+        <View style={{ paddingTop: Theme.spacing.md, paddingBottom: Theme.spacing.sm }}>
+          <Text variant="labelXSmall" style={styles.eyebrow}>
+            SECRET SOCIETY
+          </Text>
+          <Text variant="screenTitle" style={styles.brandTitle}>
+            Mafia: After Dark
+          </Text>
+          <View style={styles.goldRule} />
         </View>
 
         {/* Compact Language Selector */}

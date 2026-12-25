@@ -1,25 +1,27 @@
 /**
- * Mafia: After Dark - Match Header & Objective Strip
- * Isolates 1-second countdown ticks from the rest of GameplayScreen.
+ * Mafia: After Dark - Match Header
+ * Seamless edge-to-edge phase header with clean editorial hierarchy:
+ * - Primary phase title (22-26sp) + supporting round/day label (14-16sp)
+ * - Unboxed tabular countdown (26-30sp) with warm amber emphasis in final seconds
+ * - One contextual objective line (16sp)
+ * - Restrained progress hairline; no opaque rectangular cut, no duplicate role strip.
  */
 
-import React, { useEffect, useState } from 'react';
-import { TouchableOpacity, View } from 'react-native';
-import { Box, Icon, Text } from '../../../components/primitives';
+import React, { useEffect, useRef, useState } from 'react';
+import { View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import { Icon, Text } from '../../../components/primitives';
 import { Theme } from '../../../theme';
-import { Faction, GamePhase, RoleId } from '@mafia-after-dark/shared';
-import { getRoleData, getFactionColor } from '../../../utils/roleDisplay';
+import { GamePhase } from '@mafia-after-dark/shared';
 import { IconName } from '../../../components/primitives/Icon';
 
 interface MatchHeaderProps {
   phase: GamePhase;
   round: number;
   phaseEndsAt: number;
-  myRole: RoleId | null;
-  myFaction: Faction | null;
   alive: boolean;
   objectiveHint: string;
-  onPressRole: () => void;
 }
 
 function formatMMSS(seconds: number): string {
@@ -29,29 +31,44 @@ function formatMMSS(seconds: number): string {
   return `${mins}:${secs.toString().padStart(2, '0')}`;
 }
 
-function getPhaseTitle(phase: GamePhase, round: number): string {
+function getPhaseTitle(phase: GamePhase): string {
   switch (phase) {
     case 'role-assignment':
     case 'role-reveal':
-      return 'Role Assignment';
+      return 'Role Dossier';
     case 'night':
-      return `Night ${round}`;
+      return 'Night';
     case 'dawn':
-      return `Dawn — Day ${round}`;
+      return 'Dawn';
     case 'morning':
-      return `Morning — Day ${round}`;
+      return 'Morning';
     case 'discussion':
-      return `Discussion — Day ${round}`;
+      return 'Discussion';
     case 'voting':
-      return `Town Vote — Day ${round}`;
+      return 'Town Vote';
     case 'revoting':
-      return `Revote — Day ${round}`;
+      return 'Revote';
     case 'elimination':
-      return `Verdict — Day ${round}`;
+      return 'Verdict';
     case 'results':
       return 'Match Complete';
     default:
-      return 'Active Match';
+      return 'Nightfall';
+  }
+}
+
+function getRoundLabel(phase: GamePhase, round: number, alive: boolean): string {
+  if (!alive) {
+    return `Spectating · Day ${Math.max(1, round)}`;
+  }
+  switch (phase) {
+    case 'role-assignment':
+    case 'role-reveal':
+      return 'Confidential';
+    case 'night':
+      return `Night ${Math.max(1, round)}`;
+    default:
+      return `Day ${Math.max(1, round)}`;
   }
 }
 
@@ -78,126 +95,156 @@ export function MatchHeader({
   phase,
   round,
   phaseEndsAt,
-  myRole,
-  myFaction,
   alive,
   objectiveHint,
-  onPressRole,
 }: MatchHeaderProps): React.ReactElement {
+  const insets = useSafeAreaInsets();
+  const initialTotalRef = useRef<number>(60);
+  const lastPhaseKeyRef = useRef<string>('');
+
   const [secondsLeft, setSecondsLeft] = useState<number>(() =>
     phaseEndsAt > 0 ? Math.max(0, Math.ceil((phaseEndsAt - Date.now()) / 1000)) : 0
   );
 
+  const progress = useSharedValue(1);
+
   useEffect(() => {
+    const phaseKey = `${phase}:${round}:${phaseEndsAt}`;
+    if (lastPhaseKeyRef.current !== phaseKey) {
+      lastPhaseKeyRef.current = phaseKey;
+      const initial = phaseEndsAt > 0 ? Math.max(1, Math.ceil((phaseEndsAt - Date.now()) / 1000)) : 1;
+      initialTotalRef.current = initial;
+    }
+
     const update = () => {
-      setSecondsLeft(phaseEndsAt > 0 ? Math.max(0, Math.ceil((phaseEndsAt - Date.now()) / 1000)) : 0);
+      const rem = phaseEndsAt > 0 ? Math.max(0, Math.ceil((phaseEndsAt - Date.now()) / 1000)) : 0;
+      setSecondsLeft(rem);
+      const ratio = initialTotalRef.current > 0 ? Math.max(0, Math.min(1, rem / initialTotalRef.current)) : 0;
+      progress.value = withTiming(ratio, { duration: 420 });
     };
     update();
     const id = setInterval(update, 500);
     return () => clearInterval(id);
-  }, [phaseEndsAt]);
+  }, [phase, round, phaseEndsAt, progress]);
 
   const isCritical = secondsLeft > 0 && secondsLeft <= 5;
-  const isWarning = secondsLeft > 5 && secondsLeft <= 10;
+  const isWarning = secondsLeft > 5 && secondsLeft <= 12;
   const timerColor = isCritical
-    ? '#E07A5F'
+    ? Theme.colors.warningLight
     : isWarning
-    ? '#E5A93B'
+    ? Theme.colors.champagne
     : Theme.semanticColors.textPrimary;
 
+  const progressStyle = useAnimatedStyle(() => ({
+    width: `${Math.round(progress.value * 100)}%`,
+  }));
+
   return (
-    <View>
-      <Box
+    <View
+      style={{
+        paddingTop: insets.top + Theme.spacing.sm,
+        paddingLeft: Math.max(insets.left, Theme.spacing.lg),
+        paddingRight: Math.max(insets.right, Theme.spacing.lg),
+        paddingBottom: Theme.spacing.md,
+      }}
+      testID="match-header"
+    >
+      {/* Top row: Phase title + supporting round + unboxed countdown */}
+      <View
         style={{
           flexDirection: 'row',
           alignItems: 'center',
+          justifyContent: 'space-between',
           gap: Theme.spacing.md,
-          paddingHorizontal: Theme.spacing.lg,
-          paddingVertical: Theme.spacing.md,
-          backgroundColor: Theme.semanticColors.surface,
-          borderBottomWidth: Theme.borderWidth.hairline,
-          borderBottomColor: Theme.semanticColors.borderSubtle,
         }}
       >
-        <Box
-          w={36}
-          h={36}
-          rounded="sm"
-          bg={Theme.semanticColors.surfaceOverlay}
-          align="center"
-          justify="center"
-        >
-          <Icon name={getPhaseIcon(phase)} size="md" color="brandPrimary" />
-        </Box>
-
-        <View style={{ flex: 1, minWidth: 0 }}>
-          <Text variant="sectionHeading" style={{ color: Theme.semanticColors.textPrimary }} numberOfLines={1}>
-            {getPhaseTitle(phase, round)}
-          </Text>
-          <Text variant="labelXSmall" style={{ color: Theme.semanticColors.textMuted }}>
-            {alive ? 'Living Participant' : 'Spectating'}
-          </Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: Theme.spacing.sm, flex: 1, minWidth: 0 }}>
+          <Icon
+            name={getPhaseIcon(phase)}
+            size="md"
+            color={isCritical ? 'warning' : 'brandPrimary'}
+          />
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text
+              style={{
+                fontSize: 24,
+                lineHeight: 28,
+                fontFamily: Theme.fontFamilies.displayBold,
+                color: Theme.semanticColors.textPrimary,
+                letterSpacing: 0.3,
+              }}
+              numberOfLines={1}
+            >
+              {getPhaseTitle(phase)}
+            </Text>
+            <Text
+              style={{
+                fontSize: 14,
+                lineHeight: 18,
+                fontFamily: Theme.fontFamilies.uiMedium,
+                color: Theme.colors.champagne,
+              }}
+              numberOfLines={1}
+            >
+              {getRoundLabel(phase, round, alive)}
+            </Text>
+          </View>
         </View>
 
-        <View
-          style={{
-            paddingHorizontal: Theme.spacing.md,
-            paddingVertical: Theme.spacing.xs,
-            backgroundColor: Theme.semanticColors.surfaceOverlay,
-            borderRadius: Theme.borderRadius.xs,
-            borderWidth: Theme.borderWidth.thin,
-            borderColor: isCritical ? '#E07A5F' : isWarning ? '#E5A93B' : Theme.semanticColors.borderDefault,
-            flexShrink: 0,
-          }}
-        >
+        {phaseEndsAt > 0 && (
           <Text
+            testID="match-countdown"
+            accessibilityLabel={`Time remaining ${secondsLeft} seconds`}
             style={{
-              fontSize: 18,
-              fontFamily: Theme.fontFamilies.monoMedium,
+              fontSize: 28,
+              lineHeight: 32,
+              fontFamily: Theme.fontFamilies.monoBold,
               fontWeight: '700',
               fontVariant: ['tabular-nums'],
               color: timerColor,
+              flexShrink: 0,
             }}
           >
             {formatMMSS(secondsLeft)}
           </Text>
-        </View>
-      </Box>
+        )}
+      </View>
 
-      {myRole && (
-        <TouchableOpacity
-          onPress={onPressRole}
-          activeOpacity={0.75}
-          accessibilityRole="button"
-          accessibilityLabel="View my role and objective"
-          style={{
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: Theme.spacing.sm,
-            paddingHorizontal: Theme.spacing.lg,
-            paddingVertical: Theme.spacing.sm,
-            backgroundColor: Theme.semanticColors.surfaceOverlay,
-            borderBottomWidth: Theme.borderWidth.hairline,
-            borderBottomColor: Theme.semanticColors.borderSubtle,
-          }}
-        >
-          <View
-            style={{
-              width: 3,
-              height: 18,
-              backgroundColor: getFactionColor(myFaction || 'town'),
-              borderRadius: 1,
-            }}
-          />
-          <Text variant="labelSmall" style={{ color: Theme.semanticColors.brandPrimary, fontWeight: '600' }}>
-            {getRoleData(myRole).name}
-          </Text>
-          <Text variant="labelXSmall" style={{ color: Theme.semanticColors.textSecondary, flex: 1 }} numberOfLines={1}>
-            {objectiveHint}
-          </Text>
-          <Icon name="chevron-right" size={14} color="textTertiary" />
-        </TouchableOpacity>
-      )}
+      {/* Contextual objective */}
+      <Text
+        style={{
+          marginTop: Theme.spacing.xs,
+          fontSize: 16,
+          lineHeight: 22,
+          fontFamily: Theme.fontFamilies.ui,
+          color: Theme.semanticColors.textSecondary,
+        }}
+        numberOfLines={2}
+      >
+        {objectiveHint}
+      </Text>
+
+      {/* Restrained phase progress hairline */}
+      <View
+        style={{
+          marginTop: Theme.spacing.sm,
+          height: 2,
+          backgroundColor: 'rgba(203, 166, 106, 0.14)',
+          overflow: 'hidden',
+        }}
+      >
+        <Animated.View
+          style={[
+            {
+              height: 2,
+              backgroundColor: isCritical ? Theme.colors.warningLight : Theme.colors.antiqueGold,
+            },
+            progressStyle,
+          ]}
+        />
+      </View>
     </View>
   );
 }
+
+export default MatchHeader;

@@ -6,7 +6,7 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import { LocalProfile, LocalStats, Achievement, Title, MatchHistoryEntry, RoomSettings, GameMode, AudioSettings, SupportedLanguage, RoleId, Faction } from '@mafia-after-dark/shared';
-import { MMKVStorage, SessionStorage } from '../storage/MMKVStorage';
+import { DurableProfileStorage, SessionStorage } from '../storage/MMKVStorage';
 
 export interface ProfileStoreState {
   // Profile
@@ -348,7 +348,7 @@ export const useProfileStore = create<ProfileStoreState>()(
     }),
     {
       name: 'mafia-after-dark-profile',
-      storage: createJSONStorage(() => MMKVStorage),
+      storage: createJSONStorage(() => DurableProfileStorage),
       version: 2,
       partialize: (state) => ({
         profile: state.profile,

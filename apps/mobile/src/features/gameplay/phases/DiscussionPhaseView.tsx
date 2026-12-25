@@ -60,20 +60,11 @@ export function DiscussionPhaseView({
 
       {/* Surviving players roster */}
       <Box style={{ gap: Theme.spacing.sm }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-          <Text variant="sectionHeadingSmall" style={{ color: Theme.semanticColors.textPrimary }}>
-            Surviving Players ({alivePlayers.length})
-          </Text>
-          <Button
-            variant="secondary"
-            size="sm"
-            label={unreadChatCount > 0 ? `Chat (${unreadChatCount})` : 'Open Chat'}
-            icon={<Icon name="forum" size="sm" color="ivory" />}
-            onPress={onOpenChat}
-          />
-        </View>
+        <Text variant="sectionHeadingSmall" style={{ color: Theme.semanticColors.textPrimary }}>
+          Surviving Players ({alivePlayers.length})
+        </Text>
 
-        <View style={{ gap: Theme.spacing.xs }}>
+        <View style={{ gap: Theme.spacing.sm }}>
           {alivePlayers.map((player) => {
             const isSpeaking = player.isSpeaking || speakingPlayers.has(player.id);
             const isSelf = player.id === myPlayerId;
@@ -85,7 +76,7 @@ export function DiscussionPhaseView({
                   alignItems: 'center',
                   gap: Theme.spacing.md,
                   paddingHorizontal: Theme.spacing.md,
-                  paddingVertical: Theme.spacing.sm,
+                  paddingVertical: Theme.spacing.md,
                   backgroundColor: Theme.semanticColors.surface,
                   borderRadius: Theme.borderRadius.md,
                   borderWidth: isSpeaking ? Theme.borderWidth.default : Theme.borderWidth.hairline,
@@ -95,7 +86,7 @@ export function DiscussionPhaseView({
                 }}
               >
                 <Avatar
-                  size="sm"
+                  size={alivePlayers.length <= 5 ? 'md' : 'sm'}
                   initials={player.initials}
                   avatar={player.avatar as any}
                   status="alive"
@@ -135,7 +126,7 @@ export function DiscussionPhaseView({
           </Text>
           <View style={{ gap: Theme.spacing.xs }}>
             {deadPlayers.map((player) => (
-              <Box
+                <Box
                 key={player.id}
                 style={{
                   flexDirection: 'row',
@@ -143,9 +134,10 @@ export function DiscussionPhaseView({
                   gap: Theme.spacing.md,
                   paddingHorizontal: Theme.spacing.md,
                   paddingVertical: Theme.spacing.sm,
-                  backgroundColor: Theme.semanticColors.surfaceOverlay,
+                  backgroundColor: 'rgba(25, 30, 36, 0.72)',
                   borderRadius: Theme.borderRadius.md,
-                  opacity: 0.72,
+                  borderWidth: Theme.borderWidth.hairline,
+                  borderColor: Theme.semanticColors.borderSubtle,
                 }}
               >
                 <Avatar
@@ -155,16 +147,16 @@ export function DiscussionPhaseView({
                   status="eliminated"
                 />
                 <View style={{ flex: 1, minWidth: 0 }}>
-                  <Text variant="bodySmall" style={{ color: Theme.semanticColors.textSecondary }} numberOfLines={1}>
+                  <Text variant="bodySmall" style={{ color: Theme.semanticColors.textPrimary }} numberOfLines={1}>
                     {player.nickname}
                   </Text>
                   {player.revealedRole && (
-                    <Text variant="labelXSmall" style={{ color: Theme.semanticColors.textMuted }}>
+                    <Text variant="labelXSmall" style={{ color: Theme.semanticColors.textSecondary }}>
                       {getRoleData(player.revealedRole).name}
                     </Text>
                   )}
                 </View>
-                <Icon name="skull" size="sm" color="textMuted" />
+                <Icon name="skull" size="sm" color="textSecondary" />
               </Box>
             ))}
           </View>

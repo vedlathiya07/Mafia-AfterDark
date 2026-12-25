@@ -4,6 +4,7 @@
  */
 
 import React, { useEffect } from 'react';
+import { View } from 'react-native';
 import { Box, Icon, Text } from '../primitives';
 import Animated, {
   useSharedValue,
@@ -116,48 +117,35 @@ export function MicrophoneControl({
 
   return (
     <Box style={{ alignItems: 'center', gap: Theme.spacing.sm }}>
-      {/* Connection ring */}
-      <Animated.View style={animatedRingStyle}>
-        <Box
-          w={s.ring}
-          h={s.ring}
-          rounded="round"
-          style={{
-            position: 'absolute',
-            borderWidth: 2,
-            borderColor: permissionColors[permission],
-            opacity: ringOpacity.value,
-          }}
+      <View style={{ width: s.button, height: s.button, alignItems: 'center', justifyContent: 'center' }}>
+        {/* Speaking pulse centered behind button */}
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            {
+              position: 'absolute',
+              width: s.pulse,
+              height: s.pulse,
+              borderRadius: s.pulse / 2,
+              backgroundColor: Theme.semanticColors.faction.mafia.primary,
+            },
+            animatedPulseStyle,
+          ]}
         />
-      </Animated.View>
 
-      {/* Speaking pulse */}
-      <Animated.View style={animatedPulseStyle}>
-        <Box
-          w={s.pulse}
-          h={s.pulse}
-          rounded="round"
-          style={{
-            position: 'absolute',
-            backgroundColor: Theme.semanticColors.faction.mafia.primary,
-            opacity: 0.3,
-          }}
-        />
-      </Animated.View>
-
-      {/* Main button */}
-      <Animated.View style={animatedButtonStyle}>
-        <TouchableOpacity
-          onPress={onToggle}
-          onPressIn={handlePressIn}
-          onPressOut={handlePressOut}
-          style={{
-            width: s.button,
-            height: s.button,
-            borderRadius: s.button / 2,
-            backgroundColor: bgColor,
-            borderWidth: 2,
-            borderColor: borderColor,
+        {/* Main button */}
+        <Animated.View style={animatedButtonStyle}>
+          <TouchableOpacity
+            onPress={onToggle}
+            onPressIn={handlePressIn}
+            onPressOut={handlePressOut}
+            style={{
+              width: s.button,
+              height: s.button,
+              borderRadius: s.button / 2,
+              backgroundColor: bgColor,
+              borderWidth: 2,
+              borderColor: borderColor,
             alignItems: 'center',
             justifyContent: 'center',
             shadowColor: muted ? 'transparent' : Theme.semanticColors.faction.mafia.primary,
@@ -172,6 +160,7 @@ export function MicrophoneControl({
           <Icon name={muted ? 'microphone-off' : 'microphone'} size={iconSize} color={iconColor} />
         </TouchableOpacity>
       </Animated.View>
+      </View>
 
       {/* Status label */}
       <Text

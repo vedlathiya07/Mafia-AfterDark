@@ -21,5 +21,6 @@ export { ActionPanel } from './ActionPanel';
 export { ChatPanel } from './ChatPanel';
 
 export { MicrophoneControl } from './MicrophoneControl';
+export { GameplayControlBar } from './GameplayControlBar';
 
 export { PlayerList } from './PlayerList';

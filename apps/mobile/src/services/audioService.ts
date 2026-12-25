@@ -53,14 +53,14 @@ const SFX_RESOURCE_MAP: Record<string, string> = {
 
 const MUSIC_RESOURCE_MAP: Record<string, string> = {
   music_lobby: 'music_home',
-  music_day: 'music_home',
+  music_day: 'music_morning',
   music_night: 'ambience_night',
-  music_tension: 'ambience_night',
+  music_tension: 'music_voting',
   ambience_lobby: 'music_home',
   ambience_night: 'ambience_night',
-  ambience_dawn: 'music_home',
-  ambience_morning: 'music_home',
-  ambience_discussion: 'music_home',
+  ambience_dawn: 'music_morning',
+  ambience_morning: 'music_morning',
+  ambience_discussion: 'ambience_night',
 };
 
 class AudioService extends EventEmitter {
@@ -78,6 +78,8 @@ class AudioService extends EventEmitter {
     this.settings = { ...useProfileStore.getState().audioSettings };
     try {
       await NativeModules?.AudioModule?.requestAudioFocus?.();
+      const uniqueSfx = Array.from(new Set(Object.values(SFX_RESOURCE_MAP)));
+      await NativeModules?.AudioModule?.preloadSfx?.(uniqueSfx);
     } catch {
       // Ignore in test/non-native environments
     }

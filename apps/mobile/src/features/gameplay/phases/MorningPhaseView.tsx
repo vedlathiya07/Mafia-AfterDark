@@ -35,10 +35,7 @@ export function MorningPhaseView({
       showsVerticalScrollIndicator={false}
     >
       <Box style={{ gap: Theme.spacing.xs }}>
-        <Text variant="sectionHeading" style={{ color: Theme.semanticColors.textPrimary }}>
-          Morning — Day {round}
-        </Text>
-        <Text variant="bodySmall" style={{ color: Theme.semanticColors.textSecondary }}>
+        <Text variant="body" style={{ color: Theme.semanticColors.textSecondary }}>
           {aliveCount} {aliveCount === 1 ? 'player remains' : 'players remain'} alive. Discussion begins shortly.
         </Text>
       </Box>
