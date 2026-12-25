@@ -18,7 +18,9 @@
   "home": {
     "createRoom": "कमरा बनाएं",
     "joinRoom": "कमरे में शामिल हों",
+    "resumeMatch": "मैच फिर से शुरू करें",
     "howToPlay": "कैसे खेलें",
+    "howToPlayDesc": "60-सेकंड का इंटरैक्टिव परिचय और नियम",
     "roleLibrary": "भूमिका पुस्तकालय",
     "profile": "प्रोफ़ाइल",
     "settings": "सेटिंग्स",

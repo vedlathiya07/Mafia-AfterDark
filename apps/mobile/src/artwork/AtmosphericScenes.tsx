@@ -22,8 +22,12 @@ import { Colors } from '../theme';
 export type NoirSceneVariant =
   | 'city-skyline'
   | 'gathering-table'
+  | 'role-reveal'
   | 'night'
+  | 'dawn'
   | 'morning'
+  | 'discussion'
+  | 'voting'
   | 'town-victory'
   | 'mafia-victory'
   | 'assassin-victory'
@@ -36,10 +40,14 @@ interface NoirSceneProps {
 }
 
 const SCENE_PALETTES: Record<NoirSceneVariant, { top: string; mid: string; glow: string; fog: string }> = {
-  'city-skyline': { top: '#090A0D', mid: '#14161D', glow: Colors.antiqueGold, fog: '#1F2330' },
+  'city-skyline': { top: '#08090D', mid: '#141720', glow: Colors.antiqueGold, fog: '#1F2432' },
   'gathering-table': { top: '#0B0A0C', mid: '#181412', glow: Colors.antiqueGold, fog: '#261D17' },
-  night: { top: '#07090E', mid: '#0F1522', glow: Colors.steelBlueLight, fog: '#172233' },
-  morning: { top: '#171310', mid: '#261F18', glow: Colors.champagne, fog: '#33291F' },
+  'role-reveal': { top: '#0A090B', mid: '#181513', glow: Colors.champagne, fog: '#241E18' },
+  night: { top: '#06080E', mid: '#0E1523', glow: Colors.steelBlueLight, fog: '#162235' },
+  dawn: { top: '#111015', mid: '#211A18', glow: Colors.antiqueGold, fog: '#2E231D' },
+  morning: { top: '#181410', mid: '#282018', glow: Colors.champagne, fog: '#362B20' },
+  discussion: { top: '#0C0D12', mid: '#181B24', glow: Colors.antiqueGold, fog: '#232734' },
+  voting: { top: '#120A0E', mid: '#211218', glow: Colors.deepWineGlow, fog: '#2E1820' },
   'town-victory': { top: '#0B121A', mid: '#182636', glow: Colors.steelBlueGlow, fog: '#22364C' },
   'mafia-victory': { top: '#15090C', mid: '#2A1118', glow: Colors.deepWineGlow, fog: '#3A1821' },
   'assassin-victory': { top: '#100B0E', mid: '#22151B', glow: Colors.champagne, fog: '#2E1E26' },

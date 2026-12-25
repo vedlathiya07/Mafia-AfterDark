@@ -52,15 +52,21 @@ const SFX_RESOURCE_MAP: Record<string, string> = {
 };
 
 const MUSIC_RESOURCE_MAP: Record<string, string> = {
-  music_lobby: 'music_home',
+  music_home: 'music_home',
+  music_lobby: 'ambience_lobby',
+  music_role_reveal: 'music_role_reveal',
   music_day: 'music_morning',
   music_night: 'ambience_night',
   music_tension: 'music_voting',
-  ambience_lobby: 'music_home',
+  music_victory_town: 'sfx_win_town',
+  music_victory_mafia: 'sfx_win_mafia',
+  music_victory_assassin: 'sfx_win_assassin',
+  music_draw: 'sfx_draw',
+  ambience_lobby: 'ambience_lobby',
   ambience_night: 'ambience_night',
   ambience_dawn: 'music_morning',
   ambience_morning: 'music_morning',
-  ambience_discussion: 'ambience_night',
+  ambience_discussion: 'ambience_discussion',
 };
 
 class AudioService extends EventEmitter {
@@ -109,12 +115,25 @@ class AudioService extends EventEmitter {
     this.emit('sfx-played', { key });
   }
 
-  async playMusic(key: string): Promise<void> {
+  resolveMusicResource(key: string): string {
+    return MUSIC_RESOURCE_MAP[key] || 'music_home';
+  }
+
+  getEffectiveMusicGain(sceneGain = 1.0): number {
+    return Math.max(0, Math.min(1, this.settings.musicVolume * sceneGain));
+  }
+
+  async playMusic(key: string, sceneGain = 1.0): Promise<void> {
     await this.initialize();
-    const vol = Math.max(0, Math.min(1, this.settings.musicVolume));
-    const resourceName = MUSIC_RESOURCE_MAP[key] || 'music_home';
+    const vol = this.getEffectiveMusicGain(sceneGain);
+    const resourceName = this.resolveMusicResource(key);
+    const isOneShotResult =
+      key === SOUND_KEYS.MUSIC_VICTORY_TOWN ||
+      key === SOUND_KEYS.MUSIC_VICTORY_MAFIA ||
+      key === SOUND_KEYS.MUSIC_VICTORY_ASSASSIN ||
+      key === SOUND_KEYS.MUSIC_DRAW;
     try {
-      await NativeModules?.AudioModule?.playMusic?.(resourceName, vol, true);
+      await NativeModules?.AudioModule?.playMusic?.(resourceName, vol, !isOneShotResult);
     } catch {
       // Ignore in non-native environments
     }
@@ -249,7 +268,9 @@ export const SOUND_KEYS = {
   COUNTDOWN_CRITICAL: 'countdown_critical',
   COUNTDOWN_END: 'countdown_end',
   REMATCH: 'rematch',
+  MUSIC_HOME: 'music_home',
   MUSIC_LOBBY: 'music_lobby',
+  MUSIC_ROLE_REVEAL: 'music_role_reveal',
   MUSIC_NIGHT: 'music_night',
   MUSIC_DAY: 'music_day',
   MUSIC_TENSION: 'music_tension',

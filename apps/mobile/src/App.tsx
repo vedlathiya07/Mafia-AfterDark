@@ -5,7 +5,8 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AppNavigator } from './navigation/AppNavigator';
 import { Theme } from './theme';
 import { initLocalization } from './localization';
-import { audioService, SOUND_KEYS } from './services/audioService';
+import { audioService } from './services/audioService';
+import { audioSceneManager } from './services/audioSceneManager';
 import { socketService } from './services/socketService';
 import { SessionStorage } from './storage/MMKVStorage';
 import { useProfileStore } from './store/profileStore';
@@ -106,7 +107,9 @@ export function App(): React.ReactElement {
       initGameSync();
       gameSyncLoaded = true;
       markStartup('background_services_ready');
-      audioService.playMusic(SOUND_KEYS.MUSIC_LOBBY).catch(() => {});
+      const { useGameStore } = require('./store/gameStore');
+      const gs = useGameStore.getState();
+      audioSceneManager.syncToAppState(Boolean(gs.currentRoom), gs.currentRoom ? gs.currentPhase : 'home').catch(() => {});
     });
 
     // Sync device accessibility reduced-motion preference

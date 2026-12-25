@@ -23,6 +23,10 @@ class AudioModule(private val reactContext: ReactApplicationContext) :
     private var musicPlayer: MediaPlayer? = null
     private var fadingOutPlayer: MediaPlayer? = null
     private var currentMusicRes: String? = null
+    private var previousMusicRes: String? = null
+    private var currentResId: Int = 0
+    private var playerInstanceSeq: Int = 0
+    private var currentPlayerId: Int = 0
     private var musicVolume: Float = 0.72f
     private var isDucked: Boolean = false
     private val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())
@@ -200,8 +204,17 @@ class AudioModule(private val reactContext: ReactApplicationContext) :
             nextPlayer.isLooping = loop
 
             val oldPlayer = musicPlayer
+            previousMusicRes = currentMusicRes
             musicPlayer = nextPlayer
             currentMusicRes = resourceName
+            currentResId = resId
+            playerInstanceSeq += 1
+            currentPlayerId = playerInstanceSeq
+            mainHandler.removeCallbacksAndMessages(null)
+            android.util.Log.i(
+                "MafiaAudioDiag",
+                "playMusic res=$resourceName resId=$resId playerId=$currentPlayerId prev=$previousMusicRes vol=$vol loop=$loop mode=${audioManager.mode}"
+            )
 
             if (oldPlayer != null && oldPlayer.isPlaying) {
                 // Smooth 400ms crossfade
@@ -318,7 +331,37 @@ class AudioModule(private val reactContext: ReactApplicationContext) :
     }
 
     @ReactMethod
+    fun getAudioDiagnostics(promise: Promise) {
+        try {
+            val map = com.facebook.react.bridge.Arguments.createMap()
+            map.putString("currentTrack", currentMusicRes ?: "none")
+            map.putString("previousTrack", previousMusicRes ?: "none")
+            map.putInt("androidResId", currentResId)
+            map.putInt("playerInstanceId", currentPlayerId)
+            map.putDouble("effectiveGain", (if (isDucked) musicVolume * 0.28f else musicVolume).toDouble())
+            map.putBoolean("isDucked", isDucked)
+            map.putBoolean("isPlaying", musicPlayer?.isPlaying == true)
+            map.putInt("playbackPositionMs", try { musicPlayer?.currentPosition ?: 0 } catch (_: Exception) { 0 })
+            map.putInt("audioMode", audioManager.mode)
+            @Suppress("DEPRECATION")
+            val route = when {
+                audioManager.isBluetoothScoOn || audioManager.isBluetoothA2dpOn -> "bluetooth"
+                audioManager.isWiredHeadsetOn -> "wired"
+                audioManager.isSpeakerphoneOn -> "speaker"
+                else -> "media_output"
+            }
+            map.putString("activeOutputRoute", route)
+            promise.resolve(map)
+        } catch (e: Exception) {
+            promise.resolve(null)
+        }
+    }
+
+    @ReactMethod
     fun stopMusic() {
+        mainHandler.removeCallbacksAndMessages(null)
+        stopPlayerQuietly(fadingOutPlayer)
+        fadingOutPlayer = null
         stopMusicInternal()
     }
 

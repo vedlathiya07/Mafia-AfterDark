@@ -85,7 +85,7 @@ export function VotingPhaseView({
             padding: Theme.spacing.md,
             backgroundColor: Theme.semanticColors.surface,
             borderRadius: Theme.borderRadius.md,
-            borderWidth: Theme.borderWidth.thin,
+            borderWidth: Theme.borderWidth.default,
             borderColor: Theme.semanticColors.brandPrimary,
             flexDirection: 'row',
             alignItems: 'center',
@@ -96,6 +96,19 @@ export function VotingPhaseView({
           <Text variant="bodySmall" style={{ color: Theme.semanticColors.textPrimary, flex: 1 }}>
             Vote recorded: {selectedName}. {voteLocked ? 'Locked in.' : 'Lock your vote when ready.'}
           </Text>
+          <Box
+            style={{
+              paddingHorizontal: 8,
+              paddingVertical: 3,
+              borderWidth: 1,
+              borderColor: Theme.semanticColors.brandPrimary,
+              borderRadius: Theme.borderRadius.xs,
+            }}
+          >
+            <Text variant="labelXSmall" style={{ color: Theme.semanticColors.brandPrimary, fontWeight: '700' }}>
+              {voteLocked ? 'LOCKED' : 'VOTED'}
+            </Text>
+          </Box>
         </Box>
       )}
 

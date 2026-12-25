@@ -18,6 +18,7 @@ import {
 import { socketService } from './socketService';
 import { moderatorService } from './moderatorService';
 import { audioService, SOUND_KEYS } from './audioService';
+import { audioSceneManager } from './audioSceneManager';
 import { voiceService } from './voiceService';
 import { useGameStore } from '../store/gameStore';
 import { useProfileStore } from '../store/profileStore';
@@ -92,6 +93,7 @@ export function initGameSync(): () => void {
       store.setMyPlayerId(player.id);
       store.setRoom(dtoToRoom(room));
       store.setPhase('lobby');
+      audioSceneManager.syncToAppState(true, 'lobby').catch(() => {});
       triggerHaptic('notificationSuccess');
       if (useProfileStore.getState().autoJoinVoice !== false) {
         voiceService.joinVoiceRoom(room.id).catch(() => {});
@@ -102,6 +104,7 @@ export function initGameSync(): () => void {
       const store = useGameStore.getState();
       store.setMyPlayerId(player.id);
       store.setRoom(dtoToRoom(room));
+      audioSceneManager.syncToAppState(true, room.state === 'playing' ? 'night' : 'lobby').catch(() => {});
       triggerHaptic('impactLight');
       if (useProfileStore.getState().autoJoinVoice !== false) {
         voiceService.joinVoiceRoom(room.id).catch(() => {});
@@ -156,6 +159,7 @@ export function initGameSync(): () => void {
 
     socketService.on('game:state-sync', ({ snapshot }) => {
       useGameStore.getState().applyMatchSnapshot(snapshot);
+      audioSceneManager.syncToAppState(true, snapshot.phase).catch(() => {});
     }),
 
     socketService.on('game:phase-changed', ({ phase, round, phaseEndsAt }) => {
@@ -166,6 +170,7 @@ export function initGameSync(): () => void {
         alive: store.alive,
         faction: store.myFaction || undefined,
       });
+      audioSceneManager.syncToAppState(true, phase as GamePhase).catch(() => {});
 
       const phaseKey = `${phase}:${round ?? 0}`;
       if (lastAnnouncedPhaseKey === phaseKey) {
@@ -285,6 +290,7 @@ export function initGameSync(): () => void {
         personalVictories: personalVictories as PersonalVictory[],
         finalState: normalizedFinalState,
       });
+      audioSceneManager.syncToAppState(true, 'results', winningFaction as Faction).catch(() => {});
       moderatorService.announceResult(winningFaction as Faction).catch(() => {});
 
       const profileStore = useProfileStore.getState();
@@ -328,11 +334,13 @@ export function initGameSync(): () => void {
         finalState: store.gameState,
         drawReason: reason,
       });
+      audioSceneManager.syncToAppState(true, 'results', 'draw').catch(() => {});
       moderatorService.announceResult('draw').catch(() => {});
     }),
 
     socketService.on('game:rematch', ({ room }) => {
       lastAnnouncedPhaseKey = null;
+      audioSceneManager.syncToAppState(true, 'lobby').catch(() => {});
       const store = useGameStore.getState();
       store.resetGame();
       if (room) {

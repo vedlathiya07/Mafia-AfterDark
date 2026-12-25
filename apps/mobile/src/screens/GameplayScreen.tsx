@@ -26,6 +26,7 @@ import { useGameStore } from '../store/gameStore';
 import { useProfileStore } from '../store/profileStore';
 import { socketService } from '../services/socketService';
 import { voiceService } from '../services/voiceService';
+import { audioService } from '../services/audioService';
 import { handleContextualMicToggle } from '../services/micToggleHelper';
 import { getRoleData } from '../utils/roleDisplay';
 import { ChatChannel, NightActionType } from '@mafia-after-dark/shared';
@@ -138,6 +139,14 @@ export function GameplayScreen(): React.ReactElement {
       voiceService.joinVoiceRoom(roomId).catch(() => {});
     }
   }, [matchSnapshot?.roomId, currentRoom?.id]);
+
+  // Speech-aware music ducking
+  useEffect(() => {
+    audioService.duckMusic(speakingPlayers.size > 0);
+    return () => {
+      audioService.duckMusic(false);
+    };
+  }, [speakingPlayers.size]);
 
   const players = useMemo(() => {
     if (matchSnapshot?.players?.length) return matchSnapshot.players;

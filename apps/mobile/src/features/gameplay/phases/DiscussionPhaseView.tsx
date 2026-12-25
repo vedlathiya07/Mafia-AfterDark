@@ -58,25 +58,33 @@ export function DiscussionPhaseView({
         </Text>
       </Box>
 
-      {/* Surviving players roster */}
+      {/* Surviving players: 2-column social gathering grid for <=6, compact list for 7+ */}
       <Box style={{ gap: Theme.spacing.sm }}>
         <Text variant="sectionHeadingSmall" style={{ color: Theme.semanticColors.textPrimary }}>
           Surviving Players ({alivePlayers.length})
         </Text>
 
-        <View style={{ gap: Theme.spacing.sm }}>
+        <View
+          style={
+            alivePlayers.length <= 6
+              ? { flexDirection: 'row', flexWrap: 'wrap', gap: Theme.spacing.sm }
+              : { gap: Theme.spacing.sm }
+          }
+        >
           {alivePlayers.map((player) => {
             const isSpeaking = player.isSpeaking || speakingPlayers.has(player.id);
             const isSelf = player.id === myPlayerId;
+            const useGrid = alivePlayers.length <= 6;
             return (
               <Box
                 key={player.id}
                 style={{
-                  flexDirection: 'row',
+                  width: useGrid ? '48.5%' : '100%',
+                  flexDirection: useGrid ? 'column' : 'row',
                   alignItems: 'center',
-                  gap: Theme.spacing.md,
+                  gap: useGrid ? Theme.spacing.sm : Theme.spacing.md,
                   paddingHorizontal: Theme.spacing.md,
-                  paddingVertical: Theme.spacing.md,
+                  paddingVertical: useGrid ? Theme.spacing.lg : Theme.spacing.md,
                   backgroundColor: Theme.semanticColors.surface,
                   borderRadius: Theme.borderRadius.md,
                   borderWidth: isSpeaking ? Theme.borderWidth.default : Theme.borderWidth.hairline,
@@ -86,18 +94,26 @@ export function DiscussionPhaseView({
                 }}
               >
                 <Avatar
-                  size={alivePlayers.length <= 5 ? 'md' : 'sm'}
+                  size={useGrid ? 'lg' : 'sm'}
                   initials={player.initials}
                   avatar={player.avatar as any}
                   status="alive"
                   isSpeaking={isSpeaking}
                 />
-                <View style={{ flex: 1, minWidth: 0 }}>
-                  <Text variant="body" style={{ color: Theme.semanticColors.textPrimary }} numberOfLines={1}>
+                <View style={{ flex: useGrid ? 0 : 1, minWidth: 0, alignItems: useGrid ? 'center' : 'flex-start' }}>
+                  <Text
+                    variant="body"
+                    style={{
+                      color: Theme.semanticColors.textPrimary,
+                      fontWeight: '600',
+                      textAlign: useGrid ? 'center' : 'left',
+                    }}
+                    numberOfLines={1}
+                  >
                     {player.nickname}
                     {isSelf ? ' (You)' : ''}
                   </Text>
-                  <Text variant="labelXSmall" style={{ color: Theme.semanticColors.textMuted }}>
+                  <Text variant="labelXSmall" style={{ color: Theme.semanticColors.textMuted, marginTop: 2 }}>
                     {!player.isConnected
                       ? 'Reconnecting'
                       : isSpeaking
@@ -107,11 +123,13 @@ export function DiscussionPhaseView({
                       : 'Voice ready'}
                   </Text>
                 </View>
-                <Icon
-                  name={player.isMuted ? 'microphone-off' : 'microphone'}
-                  size="sm"
-                  color={isSpeaking ? 'brandPrimary' : 'textMuted'}
-                />
+                <View style={useGrid ? { position: 'absolute', top: 10, right: 10 } : undefined}>
+                  <Icon
+                    name={player.isMuted ? 'microphone-off' : 'microphone'}
+                    size="sm"
+                    color={isSpeaking ? 'brandPrimary' : 'textMuted'}
+                  />
+                </View>
               </Box>
             );
           })}

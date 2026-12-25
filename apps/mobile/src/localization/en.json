@@ -18,7 +18,9 @@
   "home": {
     "createRoom": "Create Room",
     "joinRoom": "Join Room",
+    "resumeMatch": "Resume Match",
     "howToPlay": "How to Play",
+    "howToPlayDesc": "60-second interactive walkthrough & rules",
     "roleLibrary": "Role Library",
     "profile": "Profile",
     "settings": "Settings",

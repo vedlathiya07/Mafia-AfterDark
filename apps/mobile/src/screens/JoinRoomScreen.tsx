@@ -111,15 +111,6 @@ export function JoinRoomScreen(): React.ReactElement {
         </Box>
 
         <Animated.View style={[styles.form, animatedStyle]}>
-          <Box style={styles.codePreview}>
-            <Text variant="labelSmall" style={styles.codeLabel}>
-              {t('lobby.roomCode')}
-            </Text>
-            <Text variant="timerLarge" style={styles.codeDisplay}>
-              {roomCode ? roomCode.split('').join(' ') : '— — — — — —'}
-            </Text>
-          </Box>
-
           <Input
             label={t('lobby.roomCode')}
             placeholder="ABC123"

@@ -144,7 +144,7 @@ export function HomeScreen(): React.ReactElement {
             variant="primary"
             size="lg"
             fullWidth
-            label={`Resume Match (${currentRoom?.code || savedSession?.roomCode})`}
+            label={`${t('home.resumeMatch', { defaultValue: 'Resume Match' })} (${currentRoom?.code || savedSession?.roomCode})`}
             icon={<Icon name="refresh" size="md" color="textInverse" />}
             onPress={handleResumeMatch}
             testID="home-resume-btn"
@@ -178,12 +178,6 @@ export function HomeScreen(): React.ReactElement {
           />
         </View>
 
-        <View style={styles.sectionHeader}>
-          <Text variant="labelSmall" style={styles.sectionLabel}>
-            Learn & Prepare
-          </Text>
-        </View>
-
         <TouchableOpacity
           style={[styles.navRow, styles.navRowLast]}
           onPress={() => navigation.navigate('HowToPlay')}
@@ -192,12 +186,12 @@ export function HomeScreen(): React.ReactElement {
         >
           <View style={styles.navRowLeft}>
             <Icon name="help-circle" size="md" color="brandPrimary" />
-            <View>
+            <View style={{ flex: 1 }}>
               <Text variant="body" style={styles.navRowTitle}>
                 {t('home.howToPlay')}
               </Text>
               <Text variant="bodyXSmall" style={styles.navRowSub}>
-                Quick interactive guide for new players
+                {t('home.howToPlayDesc', { defaultValue: '60-second interactive walkthrough & rules' })}
               </Text>
             </View>
           </View>

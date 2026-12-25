@@ -32,6 +32,7 @@ import { useNavigation } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { socketService } from '../services/socketService';
 import { audioService } from '../services/audioService';
+import { audioSceneManager } from '../services/audioSceneManager';
 import { moderatorService } from '../services/moderatorService';
 import { Faction, GamePlayer, PersonalVictory, RoleId } from '@mafia-after-dark/shared';
 import { roleRegistry } from '@mafia-after-dark/game-engine';
@@ -208,15 +209,7 @@ export function ResultsScreen(): React.ReactElement {
   }, []);
 
   const playVictoryAudio = () => {
-    if (winningFaction === 'town') {
-      audioService.playMusic(SOUND_KEYS.MUSIC_VICTORY_TOWN);
-    } else if (winningFaction === 'mafia') {
-      audioService.playMusic(SOUND_KEYS.MUSIC_VICTORY_MAFIA);
-    } else if (winningFaction === 'neutral') {
-      audioService.playMusic(SOUND_KEYS.MUSIC_VICTORY_ASSASSIN);
-    } else {
-      audioService.playMusic(SOUND_KEYS.MUSIC_DRAW);
-    }
+    audioSceneManager.syncToAppState(true, 'results', winningFaction || 'draw').catch(() => {});
   };
 
   const handleFullRevealToggle = () => {

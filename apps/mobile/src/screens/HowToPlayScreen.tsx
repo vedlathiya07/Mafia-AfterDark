@@ -6,7 +6,8 @@
 import React, { useState, useMemo } from 'react';
 import { View, TouchableOpacity } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
-import { Text, Button, Icon, Dropdown, ScreenContainer, IconName } from '../components/primitives';
+import { Text, Button, Icon, Dropdown, ScreenContainer, Avatar, IconName } from '../components/primitives';
+import { RolePortrait } from '../artwork';
 import { Theme } from '../theme';
 
 interface ChapterSection {
@@ -209,8 +210,49 @@ function renderFormattedContent(content: string): React.ReactNode {
   });
 }
 
+const WALKTHROUGH_STEPS = [
+  {
+    step: 1,
+    title: 'Discover Your Secret Role',
+    subtitle: 'Confidential Dossier',
+    body: 'At match start, tap to unseal your private role. Keep your screen hidden—your faction and ability define your strategy.',
+    cta: 'Next: Night Action',
+  },
+  {
+    step: 2,
+    title: 'Act Under Cover of Night',
+    subtitle: 'Night Phase',
+    body: 'Roles like Doctor, Police, and Mafia select a target in secret. Citizens wait quietly for daybreak.',
+    cta: 'Next: Morning',
+  },
+  {
+    step: 3,
+    title: 'Review Morning News',
+    subtitle: 'Dawn & Morning',
+    body: 'The city learns whether everyone survived or if someone was eliminated overnight.',
+    cta: 'Next: Discuss & Vote',
+  },
+  {
+    step: 4,
+    title: 'Discuss & Cast Your Vote',
+    subtitle: 'Discussion & Town Vote',
+    body: 'Debate clues over voice or chat, then vote to eliminate a suspect—or abstain if unsure.',
+    cta: 'Next: Outcome',
+  },
+  {
+    step: 5,
+    title: 'Claim Victory',
+    subtitle: 'Match Outcome',
+    body: 'Town wins by eliminating all Mafia threats. Mafia wins when they equal or outnumber Town. Neutral roles pursue solo goals.',
+    cta: 'Finish Walkthrough',
+  },
+];
+
 export function HowToPlayScreen(): React.ReactElement {
   const navigation = useNavigation();
+  const [walkthroughMode, setWalkthroughMode] = useState(true);
+  const [walkStep, setWalkStep] = useState(0);
+  const [simTarget, setSimTarget] = useState<string | null>(null);
   const [chapterIndex, setChapterIndex] = useState(0);
 
   const chapter = CHAPTERS[chapterIndex];
@@ -251,9 +293,23 @@ export function HowToPlayScreen(): React.ReactElement {
               How to Play
             </Text>
             <Text variant="bodySmall" color="textSecondary">
-              Chapter {chapterIndex + 1} of {CHAPTERS.length}
+              {walkthroughMode
+                ? `Quick Walkthrough · Step ${walkStep + 1} of ${WALKTHROUGH_STEPS.length}`
+                : `Rules Reference · Chapter ${chapterIndex + 1} of ${CHAPTERS.length}`}
             </Text>
           </View>
+          <TouchableOpacity
+            onPress={() => {
+              setWalkthroughMode((m) => !m);
+              setWalkStep(0);
+            }}
+            style={{ paddingHorizontal: 10, paddingVertical: 6 }}
+            testID="how-to-play-mode-toggle"
+          >
+            <Text variant="labelSmall" color="brandPrimary">
+              {walkthroughMode ? 'Full Rules' : 'Walkthrough'}
+            </Text>
+          </TouchableOpacity>
         </View>
       }
       footer={
@@ -276,8 +332,11 @@ export function HowToPlayScreen(): React.ReactElement {
               size="md"
               fullWidth
               label="Previous"
-              disabled={chapterIndex === 0}
-              onPress={() => setChapterIndex((i) => Math.max(0, i - 1))}
+              disabled={walkthroughMode ? walkStep === 0 : chapterIndex === 0}
+              onPress={() => {
+                if (walkthroughMode) setWalkStep((s) => Math.max(0, s - 1));
+                else setChapterIndex((i) => Math.max(0, i - 1));
+              }}
             />
           </View>
           <View style={{ flex: 1 }}>
@@ -285,9 +344,21 @@ export function HowToPlayScreen(): React.ReactElement {
               variant="primary"
               size="md"
               fullWidth
-              label={chapterIndex === CHAPTERS.length - 1 ? 'Done' : 'Next Chapter'}
+              label={
+                walkthroughMode
+                  ? WALKTHROUGH_STEPS[walkStep].cta
+                  : chapterIndex === CHAPTERS.length - 1
+                  ? 'Done'
+                  : 'Next Chapter'
+              }
               onPress={() => {
-                if (chapterIndex === CHAPTERS.length - 1) {
+                if (walkthroughMode) {
+                  if (walkStep === WALKTHROUGH_STEPS.length - 1) {
+                    setWalkthroughMode(false);
+                  } else {
+                    setWalkStep((s) => s + 1);
+                  }
+                } else if (chapterIndex === CHAPTERS.length - 1) {
                   navigation.goBack();
                 } else {
                   setChapterIndex((i) => Math.min(CHAPTERS.length - 1, i + 1));
@@ -298,6 +369,61 @@ export function HowToPlayScreen(): React.ReactElement {
         </View>
       }
     >
+      {walkthroughMode ? (
+        <View style={{ gap: Theme.spacing.lg, paddingTop: Theme.spacing.sm }}>
+          <View style={{ alignItems: 'center', gap: Theme.spacing.md, paddingVertical: Theme.spacing.md }}>
+            {walkStep === 0 ? (
+              <RolePortrait roleId="police" size={112} />
+            ) : walkStep === 1 ? (
+              <View style={{ flexDirection: 'row', gap: Theme.spacing.md }}>
+                {['Aryan', 'Meet'].map((name) => {
+                  const selected = simTarget === name;
+                  return (
+                    <TouchableOpacity
+                      key={name}
+                      onPress={() => setSimTarget(name)}
+                      style={{
+                        padding: Theme.spacing.md,
+                        borderRadius: Theme.borderRadius.md,
+                        backgroundColor: Theme.semanticColors.surface,
+                        borderWidth: selected ? 1.5 : 1,
+                        borderColor: selected ? Theme.semanticColors.brandPrimary : Theme.semanticColors.borderDefault,
+                        alignItems: 'center',
+                        gap: 6,
+                        width: 120,
+                      }}
+                    >
+                      <Avatar size="md" avatar={name === 'Aryan' ? 'stranger' : 'guardian'} initials={name.slice(0, 2)} />
+                      <Text variant="bodySmall" color="textPrimary">{name}</Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            ) : walkStep === 2 ? (
+              <Icon name="weather-sunrise" size={56} color="brandPrimary" />
+            ) : walkStep === 3 ? (
+              <Icon name="ballot" size={56} color="brandPrimary" />
+            ) : (
+              <Icon name="trophy" size={56} color="brandPrimary" />
+            )}
+
+            <Text variant="labelSmall" color="brandPrimary" style={{ letterSpacing: 1 }}>
+              {WALKTHROUGH_STEPS[walkStep].subtitle.toUpperCase()}
+            </Text>
+            <Text variant="screenTitleSmall" color="textPrimary" style={{ textAlign: 'center' }}>
+              {WALKTHROUGH_STEPS[walkStep].title}
+            </Text>
+            <Text variant="body" color="textSecondary" style={{ textAlign: 'center', lineHeight: 24 }}>
+              {WALKTHROUGH_STEPS[walkStep].body}
+            </Text>
+            {walkStep === 1 && simTarget ? (
+              <Text variant="labelSmall" color="brandPrimary">
+                Simulated target selected: {simTarget}
+              </Text>
+            ) : null}
+          </View>
+        </View>
+      ) : (
       <View style={{ gap: Theme.spacing.lg }}>
         <Dropdown
           label="Chapter"
@@ -344,6 +470,7 @@ export function HowToPlayScreen(): React.ReactElement {
 
         <View>{renderFormattedContent(chapter.content)}</View>
       </View>
+      )}
     </ScreenContainer>
   );
 }

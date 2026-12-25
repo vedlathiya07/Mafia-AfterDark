@@ -18,7 +18,9 @@
   "home": {
     "createRoom": "રૂમ બનાવો",
     "joinRoom": "રૂમમાં જોડાઓ",
+    "resumeMatch": "મેચ ફરી શરૂ કરો",
     "howToPlay": "કેવી રીતે રમવું",
+    "howToPlayDesc": "60-સેકન્ડનું ઇન્ટરેક્ટિવ માર્ગદર્શન અને નિયમો",
     "roleLibrary": "ભૂમિકા પુસ્તકાલય",
     "profile": "પ્રોફાઇલ",
     "settings": "સેટિંગ્સ",

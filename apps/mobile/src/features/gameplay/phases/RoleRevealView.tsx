@@ -140,6 +140,7 @@ export function RoleRevealView({
         <TouchableOpacity
           onPress={() => setUnsealed(false)}
           style={styles.concealBtn}
+          accessible={true}
           accessibilityRole="button"
           accessibilityLabel="Conceal role"
           testID="role-reveal-conceal-btn"
