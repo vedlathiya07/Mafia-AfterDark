@@ -29,6 +29,10 @@ import {
   PersonalVictory,
   PublicRoomDTO,
   PublicPlayerDTO,
+  ActiveMatchSnapshotDTO,
+  PublicMatchPlayerDTO,
+  MorningEliminationDTO,
+  VoicePermissions,
 } from '@mafia-after-dark/shared';
 import { toPublicRoomDTO, toPublicPlayerDTO, getAuthenticatedSession, getPlayerRoom } from './RoomSocketHandler';
 import { isNonEmptyString } from '../utils';
@@ -176,12 +180,24 @@ export function initializeGameplaySocketHandlers(io: SocketIOServer): void {
             actionsRequired: [],
           });
 
+          // Emit initial authoritative match snapshot to each player
+          emitMatchSnapshotToAll(result.matchId, io);
+
           logger.info('Match started successfully', { matchId: result.matchId, roomId: room.id });
         }
       } catch (error) {
         logger.error('Match start failed', { socketId: socket.id, error: String(error) });
         sendGameplayError(socket, 'INVALID_ACTION', 'Failed to start match');
       }
+    });
+
+    // ============================================
+    // EXPLICIT MATCH STATE RESYNC
+    // ============================================
+    socket.on('game:request-sync', () => {
+      const validation = validateMatchParticipation(socket);
+      if (!validation) return;
+      emitMatchSnapshotToPlayer(validation.match.matchId, io, validation.player.id);
     });
 
     // ============================================
@@ -712,4 +728,206 @@ export function emitMatchDraw(matchId: string, io: SocketIOServer, reason: strin
   if (!room) return;
 
   io.to(room.id).emit('game:draw', { reason });
+}
+
+/**
+ * Build an authorized, privacy-safe match snapshot for a specific player
+ */
+export function buildActiveMatchSnapshot(
+  match: MatchState,
+  room: ServerRoom,
+  receiverId: string
+): ActiveMatchSnapshotDTO | null {
+  const state = match.gameState;
+  const selfPlayer = state.players.get(receiverId);
+  if (!selfPlayer) return null;
+
+  const revealOnDeath = room.settings.roleReveal !== 'none';
+  const isResults = state.phase === 'results';
+
+  const players: PublicMatchPlayerDTO[] = Array.from(state.players.values()).map((gp) => {
+    const rp = room.players.get(gp.id);
+    const canReveal = isResults || (!gp.alive && revealOnDeath);
+    return {
+      id: gp.id,
+      nickname: gp.nickname,
+      avatar: gp.avatar ?? rp?.avatar ?? 'detective',
+      initials: gp.initials ?? rp?.initials ?? gp.nickname.slice(0, 2).toUpperCase(),
+      alive: gp.alive,
+      isConnected: rp ? rp.isConnected : true,
+      isHost: rp ? rp.isHost : gp.isHost,
+      isMuted: rp ? rp.isMuted : true,
+      isSpeaking: rp ? rp.isSpeaking : false,
+      ...(canReveal ? { revealedRole: gp.role, revealedFaction: gp.faction } : {}),
+    };
+  });
+
+  const serverState = state as ServerGameState;
+  const expectedAction = state.phase === 'night' && selfPlayer.alive ? getExpectedActionType(selfPlayer.role) : null;
+  const alreadySubmittedNight = serverState.nightActionsSubmitted?.has(receiverId) ?? false;
+  const availableActions: NightActionType[] =
+    expectedAction && !alreadySubmittedNight ? [expectedAction] : [];
+  const validTargets =
+    expectedAction && !alreadySubmittedNight
+      ? getValidTargetsForAction(expectedAction, state, selfPlayer)
+      : [];
+
+  const submittedVote = state.votes.get(receiverId);
+  const mafiaTeammateIds =
+    selfPlayer.faction === 'mafia'
+      ? Array.from(state.players.values())
+          .filter((p) => p.faction === 'mafia' && p.id !== receiverId)
+          .map((p) => p.id)
+      : [];
+
+  const investigationResults =
+    selfPlayer.role === 'police'
+      ? state.events
+          .filter(
+            (e) =>
+              e.type === 'night-action' &&
+              e.actorId === receiverId &&
+              e.data?.actionType === 'police-investigate'
+          )
+          .map((e) => {
+            const target = e.targetId ? state.players.get(e.targetId) : undefined;
+            return {
+              targetId: e.targetId || '',
+              targetName: target?.nickname || 'Unknown',
+              faction: (e.data?.faction as Faction) || target?.faction || 'town',
+              round: e.round,
+            };
+          })
+      : [];
+
+  let votingCandidates: string[] = [];
+  if (state.phase === 'voting') {
+    votingCandidates = Array.from(state.players.values())
+      .filter((p) => p.alive)
+      .map((p) => p.id);
+  } else if (state.phase === 'revoting' && state.revoteCandidates) {
+    votingCandidates = state.revoteCandidates.filter((id) => state.players.get(id)?.alive);
+  }
+
+  let morningAnnouncement: ActiveMatchSnapshotDTO['morningAnnouncement'];
+  if (state.phase === 'morning' || state.phase === 'discussion') {
+    const nightEvents = state.events.filter(
+      (e) => e.round === state.round && e.phase === 'night' && e.public
+    );
+    const eliminatedIds = state.eliminatedPlayers.filter((id) =>
+      state.events.some(
+        (e) => e.targetId === id && e.type === 'player-died' && e.round === state.round
+      )
+    );
+    const eliminated: MorningEliminationDTO[] = eliminatedIds
+      .map((id) => {
+        const gp = state.players.get(id);
+        if (!gp) return null;
+        return {
+          playerId: gp.id,
+          nickname: gp.nickname,
+          avatar: gp.avatar ?? 'detective',
+          initials: gp.initials ?? gp.nickname.slice(0, 2).toUpperCase(),
+          ...(revealOnDeath ? { role: gp.role, faction: gp.faction } : {}),
+        };
+      })
+      .filter((x): x is MorningEliminationDTO => x !== null);
+
+    morningAnnouncement = {
+      round: state.round,
+      eliminated,
+      events: nightEvents,
+    };
+  }
+
+  let latestElimination: ActiveMatchSnapshotDTO['latestElimination'];
+  const elimEvent = [...state.events]
+    .reverse()
+    .find((e) => e.type === 'player-eliminated' && e.round === state.round);
+  if (elimEvent?.targetId) {
+    const gp = state.players.get(elimEvent.targetId);
+    if (gp) {
+      latestElimination = {
+        playerId: gp.id,
+        nickname: gp.nickname,
+        avatar: gp.avatar ?? 'detective',
+        initials: gp.initials ?? gp.nickname.slice(0, 2).toUpperCase(),
+        ...(revealOnDeath ? { role: gp.role, faction: gp.faction } : {}),
+        votes: typeof elimEvent.data?.votes === 'number' ? elimEvent.data.votes : 0,
+        round: state.round,
+      };
+    }
+  }
+
+  const defaultVoicePermissions: VoicePermissions = {
+    ...(room.settings.voicePermissions || {}),
+    lobby: 'public',
+    roleReveal: 'restricted',
+    night: (selfPlayer.alive && selfPlayer.faction === 'mafia' ? 'mafia-only' : 'restricted') as 'mafia-only',
+    morning: 'moderator',
+    discussion: (selfPlayer.alive ? 'living-public' : 'restricted') as 'living-public',
+    voting: 'configured',
+    spectator: 'separate',
+    results: 'public',
+  };
+
+  return {
+    matchId: match.matchId,
+    roomId: room.id,
+    revision: (room.revision ?? 1) * 100 + state.round * 10 + state.events.length,
+    phase: state.phase,
+    round: state.round,
+    phaseStartedAt: serverState.roundStartTimes?.[state.round - 1] || Date.now(),
+    phaseEndsAt: state.phaseEndsAt,
+    players,
+    self: {
+      playerId: selfPlayer.id,
+      role: selfPlayer.role,
+      faction: selfPlayer.faction,
+      alive: selfPlayer.alive,
+      voteWeight: selfPlayer.voteWeight || 1,
+      availableActions,
+      validTargets,
+      submittedNightAction: state.nightActions.get(receiverId) || null,
+      submittedVoteTarget: submittedVote?.targetId ?? null,
+      voteLocked: Boolean(submittedVote?.locked),
+      mafiaTeammateIds,
+      investigationResults,
+    },
+    votingCandidates,
+    revoteActive: state.phase === 'revoting',
+    morningAnnouncement,
+    latestElimination,
+    voicePermissions: defaultVoicePermissions,
+  };
+}
+
+export function emitMatchSnapshotToPlayer(
+  matchId: string,
+  io: SocketIOServer,
+  playerId: string
+): void {
+  const match = matchManager.getMatch(matchId);
+  if (!match) return;
+  const room = roomManager.getRoom(match.roomId);
+  if (!room) return;
+  const roomPlayer = room.players.get(playerId);
+  const playerSocket = roomPlayer?.socketId ? io.sockets.sockets.get(roomPlayer.socketId) : undefined;
+  if (!playerSocket) return;
+
+  const snapshot = buildActiveMatchSnapshot(match, room, playerId);
+  if (snapshot) {
+    playerSocket.emit('game:state-sync', { snapshot });
+  }
+}
+
+export function emitMatchSnapshotToAll(matchId: string, io: SocketIOServer): void {
+  const match = matchManager.getMatch(matchId);
+  if (!match) return;
+  const room = roomManager.getRoom(match.roomId);
+  if (!room) return;
+
+  for (const playerId of match.gameState.players.keys()) {
+    emitMatchSnapshotToPlayer(matchId, io, playerId);
+  }
 }

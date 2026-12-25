@@ -20,6 +20,7 @@ import {
   PublicRoomDTO,
   PublicPlayerDTO,
   RoomPlayerDTO,
+  ActiveMatchSnapshotDTO,
 } from '@mafia-after-dark/shared';
 import { SessionStorage, MMKVStorage } from '../storage/MMKVStorage';
 
@@ -96,6 +97,7 @@ interface SocketEventMap {
   'room:host-changed': [data: { newHostId: string }];
   'room:error': [data: { code: string; message: string }];
   'room:closed': [];
+  'game:state-sync': [data: { snapshot: ActiveMatchSnapshotDTO }];
   'game:phase-changed': [data: { phase: GamePhase; round: number; phaseEndsAt: number }];
   'game:role-reveal': [data: { role: string; faction: string }];
   'game:night-action-request': [data: { actions: string[]; validTargets: string[]; timeRemaining: number }];
@@ -490,6 +492,7 @@ class SocketService {
     });
 
     // Game events
+    this.socket.on('game:state-sync', (data: { snapshot: ActiveMatchSnapshotDTO }) => this.emit('game:state-sync', data));
     this.socket.on('game:phase-changed', (data: { phase: GamePhase; round: number; phaseEndsAt: number }) => this.emit('game:phase-changed', data));
     this.socket.on('game:role-reveal', (data: { role: string; faction: string }) => this.emit('game:role-reveal', data));
     this.socket.on('game:night-action-request', (data: { actions: string[]; validTargets: string[]; timeRemaining: number }) => this.emit('game:night-action-request', data));
@@ -578,6 +581,10 @@ class SocketService {
 
   requestRematch(): void {
     this.socket?.emit('game:request-rematch');
+  }
+
+  requestMatchSync(): void {
+    this.socket?.emit('game:request-sync');
   }
 
   // ============================================

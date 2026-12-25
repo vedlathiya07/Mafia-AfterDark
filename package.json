@@ -14,7 +14,8 @@
     "build:all": "npm run build:shared && npm run build:game-engine",
     "test:all": "npm run test --workspaces",
     "lint:all": "npm run lint --workspaces",
-    "typecheck:all": "npm run typecheck --workspaces"
+    "typecheck:all": "npm run typecheck --workspaces",
+    "qa:players": "node qa-players.cjs"
   },
   "devDependencies": {
     "typescript": "5.3.3"

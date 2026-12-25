@@ -327,6 +327,8 @@ export function initializeRoomSocketHandlers(io: SocketIOServer): void {
           faction: matchPlayer.faction,
         });
       }
+      const { emitMatchSnapshotToPlayer } = require('./GameplaySocketHandler');
+      emitMatchSnapshotToPlayer(match.matchId, io, player.id);
     }
 
     logger.info('Session recovered for reconnecting player', {

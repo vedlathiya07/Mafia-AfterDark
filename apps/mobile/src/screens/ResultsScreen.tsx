@@ -236,17 +236,25 @@ export function ResultsScreen(): React.ReactElement {
     revealPanelTranslateY.value = withSpring(0, { damping: 20, stiffness: 180 });
   };
 
+  const currentRoom = useGameStore((s) => s.currentRoom);
+
+  useEffect(() => {
+    if (currentPhase === 'lobby' && !gameResults) {
+      navigation.navigate('Lobby', { roomCode: currentRoom?.code || '' });
+    }
+  }, [currentPhase, gameResults, currentRoom?.code, navigation]);
+
   const handleRematch = () => {
+    socketService.requestRematch();
     clearGameResults();
     resetGame();
-    socketService.requestRematch();
-    navigation.goBack();
+    navigation.navigate('Lobby', { roomCode: currentRoom?.code || '' });
   };
 
   const handleLobby = () => {
     clearGameResults();
     resetGame();
-    navigation.goBack();
+    navigation.navigate('Lobby', { roomCode: currentRoom?.code || '' });
   };
 
   const getAllPlayers = (): GamePlayer[] => {
@@ -261,7 +269,7 @@ export function ResultsScreen(): React.ReactElement {
   return (
     <View style={[styles.container, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
       {/* Atmospheric faction scene */}
-      <Animated.View style={[animatedBackgroundStyle, styles.backgroundOverlay]}>
+      <Animated.View style={[animatedBackgroundStyle, styles.backgroundOverlay, { opacity: 0.35 }]} pointerEvents="none">
         <NoirScene
           variant={
             winningFaction === 'town'
@@ -274,18 +282,20 @@ export function ResultsScreen(): React.ReactElement {
           }
           height={190}
         />
+      </Animated.View>
 
-        {/* Main content */}
-        <ScrollView
-          contentContainerStyle={styles.scrollContent}
-          showsVerticalScrollIndicator={false}
-        >
+      {/* Main content */}
+      <ScrollView
+        style={{ flex: 1 }}
+        contentContainerStyle={[styles.scrollContent, { paddingTop: Theme.spacing.xl }]}
+        showsVerticalScrollIndicator={false}
+      >
           {/* Victory icon */}
           <Animated.View style={animatedVictoryIconStyle}>
             <Box
               w={120}
               h={120}
-              rounded="round"
+              rounded="lg"
               bg="surfaceElevated"
               align="center"
               justify="center"
@@ -552,11 +562,10 @@ export function ResultsScreen(): React.ReactElement {
           {/* Version info */}
           <Box style={{ marginTop: Theme.spacing.xxl, alignItems: 'center' }}>
             <Text variant="labelXSmall" style={{ color: Theme.semanticColors.textMuted }}>
-              Mafia: After Dark v1.0.0
+              Mafia: After Dark v1.0.8-qa
             </Text>
           </Box>
         </ScrollView>
-      </Animated.View>
 
       {/* Full reveal overlay */}
       <Animated.View style={[animatedOverlayStyle, styles.overlay, { opacity: overlayOpacity.value }]} />
@@ -711,9 +720,9 @@ const styles = StyleSheet.create({
 
 function getVictoryColor(faction?: Faction): string {
   switch (faction) {
-    case 'town': return Theme.semanticColors.faction.town.primary;
-    case 'mafia': return Theme.semanticColors.faction.mafia.primary;
-    case 'neutral': return Theme.semanticColors.faction.neutral.primary;
+    case 'town': return '#8FA8BE';
+    case 'mafia': return '#E07A5F';
+    case 'neutral': return '#C4A36A';
     default: return Theme.semanticColors.brandPrimary;
   }
 }

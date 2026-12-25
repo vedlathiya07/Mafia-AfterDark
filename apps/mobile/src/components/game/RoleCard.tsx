@@ -334,7 +334,7 @@ export const RoleCard = memo(
               <Text
                 variant="roleName"
                 style={{
-                  color: theme.semanticColors[faction.text as any],
+                  color: theme.semanticColors.textPrimary,
                   textAlign: 'center',
                   marginBottom: theme.spacing.xs,
                 }}
@@ -353,15 +353,15 @@ export const RoleCard = memo(
                     marginBottom: theme.spacing.lg,
                     paddingHorizontal: theme.spacing.md,
                     paddingVertical: theme.spacing.xs,
-                    backgroundColor: theme.semanticColors[faction.transparent as any],
+                    backgroundColor: theme.semanticColors.surfaceOverlay,
                     borderRadius: theme.borderRadius.xs,
                     borderWidth: theme.borderWidth.thin,
-                    borderColor: theme.semanticColors[faction.primary as any],
+                    borderColor: theme.semanticColors.brandPrimary,
                     alignSelf: 'center',
                   }}
                 >
-                  <Icon name={faction.icon as any} size="sm" color={faction.primary as any} />
-                  <Text variant="labelSmall" style={{ color: theme.semanticColors[faction.text as any], fontWeight: '600' }}>
+                  <Icon name={faction.icon as any} size="sm" color="brandPrimary" />
+                  <Text variant="labelSmall" style={{ color: theme.semanticColors.textPrimary, fontWeight: '600' }}>
                     {faction.label}
                   </Text>
                 </Box>

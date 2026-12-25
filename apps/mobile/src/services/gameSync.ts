@@ -154,6 +154,10 @@ export function initGameSync(): () => void {
       voiceService.leaveVoiceRoom();
     }),
 
+    socketService.on('game:state-sync', ({ snapshot }) => {
+      useGameStore.getState().applyMatchSnapshot(snapshot);
+    }),
+
     socketService.on('game:phase-changed', ({ phase, round, phaseEndsAt }) => {
       const store = useGameStore.getState();
       store.setPhase(phase as GamePhase);
@@ -192,10 +196,61 @@ export function initGameSync(): () => void {
       audioService.playSfx(SOUND_KEYS.ROLE_REVEAL).catch(() => {});
     }),
 
+    socketService.on('game:night-action-request', ({ actions, validTargets }) => {
+      const store = useGameStore.getState();
+      store.setAvailableNightActions(actions as any, validTargets);
+      store.setActionSubmissionState('idle', null);
+    }),
+
+    socketService.on('game:night-action-confirmed', ({ action }) => {
+      const store = useGameStore.getState();
+      store.setMyNightAction(action);
+      store.setActionSubmissionState('accepted', 'Action confirmed');
+      triggerHaptic('notificationSuccess');
+      audioService.playSfx(SOUND_KEYS.ACTION_CONFIRM).catch(() => {});
+    }),
+
+    socketService.on('game:morning-announcement', ({ events, eliminated }) => {
+      const store = useGameStore.getState();
+      const playersMap = store.gameState?.players || store.currentRoom?.players;
+      const eliminatedDtos = (eliminated || []).map((id) => {
+        const p = playersMap?.get(id);
+        return {
+          playerId: id,
+          nickname: p?.nickname || 'Player',
+          avatar: p?.avatar || 'detective',
+          initials: p?.initials || 'P',
+        };
+      });
+      store.setMorningAnnouncement({
+        round: store.gameState?.round || 1,
+        eliminated: eliminatedDtos,
+        events: (events || []) as any,
+      });
+    }),
+
     socketService.on('game:voting-start', ({ candidates, revote }) => {
       const store = useGameStore.getState();
       store.setVotingCandidates(candidates);
       store.setRevoteActive(revote, revote ? candidates : []);
+      store.setVoteLocked(false);
+      store.setActionSubmissionState('idle', null);
+    }),
+
+    socketService.on('game:vote-cast', ({ voterId, targetId }) => {
+      const store = useGameStore.getState();
+      if (voterId === store.myPlayerId) {
+        store.setMyVoteTarget(targetId);
+        store.setActionSubmissionState('accepted', 'Vote recorded');
+      }
+    }),
+
+    socketService.on('system:error', ({ message }) => {
+      const store = useGameStore.getState();
+      if (store.actionSubmissionState === 'submitting') {
+        store.setActionSubmissionState('rejected', message || 'Action rejected by server');
+        triggerHaptic('notificationWarning');
+      }
     }),
 
     socketService.on('game:elimination', ({ playerId, role, faction, votes }) => {
@@ -210,12 +265,25 @@ export function initGameSync(): () => void {
 
     socketService.on('game:win', ({ winningFaction, personalVictories, finalState }) => {
       const store = useGameStore.getState();
-      store.setGameState(finalState);
+      const normalizedPlayers = new Map<string, any>();
+      const rawPlayers = (finalState as any)?.players;
+      if (rawPlayers instanceof Map) {
+        for (const [k, v] of rawPlayers.entries()) normalizedPlayers.set(k, v);
+      } else if (Array.isArray(rawPlayers)) {
+        for (const p of rawPlayers) {
+          if (p?.id) normalizedPlayers.set(p.id, p);
+        }
+      }
+      const normalizedFinalState: GameState = {
+        ...(finalState as any),
+        players: normalizedPlayers,
+      };
+      store.setGameState(normalizedFinalState);
       store.setPhase('results');
       store.setGameResults({
         winningFaction: winningFaction as Faction,
         personalVictories: personalVictories as PersonalVictory[],
-        finalState: finalState as GameState,
+        finalState: normalizedFinalState,
       });
       moderatorService.announceResult(winningFaction as Faction).catch(() => {});
 

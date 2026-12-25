@@ -39,42 +39,26 @@ export function PhaseHeader({
         borderBottomColor: phaseColor + '40',
       }}
     >
-      <Box style={{ flexDirection: 'row', alignItems: 'center', gap: Theme.spacing.md, marginBottom: Theme.spacing.sm }}>
+      <Box style={{ flexDirection: 'row', alignItems: 'center', gap: Theme.spacing.md }}>
         <Box
           w={36}
           h={36}
-          rounded="round"
+          rounded="sm"
           bg={phaseColor + '20'}
           align="center"
           justify="center"
         >
           <Icon name={phaseIcon} size="lg" color={phaseColor} />
         </Box>
-        <Box style={{ flex: 1 }}>
-          <Box style={{ flexDirection: 'row', alignItems: 'center', gap: Theme.spacing.sm, flexWrap: 'wrap' }}>
-            <Text variant="screenTitle" style={{ color: phaseColor }}>
-              {phaseLabel}
+        <Box style={{ flex: 1, minWidth: 0 }}>
+          <Text variant="sectionHeading" style={{ color: Theme.semanticColors.textPrimary }} numberOfLines={1}>
+            {phaseLabel}
+          </Text>
+          {showRound && round > 0 && (
+            <Text variant="labelXSmall" style={{ color: Theme.semanticColors.brandPrimary, marginTop: 2 }}>
+              Round {round}
             </Text>
-            {showRound && round > 0 && (
-              <Box
-                style={{
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  paddingHorizontal: Theme.spacing.sm,
-                  paddingVertical: 2,
-                  backgroundColor: phaseColor + '20',
-                  borderRadius: Theme.borderRadius.xs,
-                  borderWidth: Theme.borderWidth.thin,
-                  borderColor: phaseColor,
-                }}
-              >
-                <Icon name="numeric-1-box" size="xs" color={phaseColor} />
-                <Text variant="labelXSmall" style={{ color: phaseColor, fontFamily: Theme.fontFamilies.monoMedium }}>
-                  Round {round}
-                </Text>
-              </Box>
-            )}
-          </Box>
+          )}
         </Box>
         <Countdown duration={timeRemaining} variant="compact" />
       </Box>

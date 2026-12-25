@@ -23,6 +23,7 @@ import {
   emitElimination,
   emitMatchWin,
   emitMatchDraw,
+  emitMatchSnapshotToAll,
 } from './socket/GameplaySocketHandler';
 import { HealthCheckResponse } from './types';
 import { PersonalVictory, Faction } from '@mafia-after-dark/shared';
@@ -134,6 +135,9 @@ async function onPhaseTransition(
   // Update phase-specific voice permissions
   emitVoicePermissionsForPhase(matchId, io);
 
+  // Emit authoritative match snapshot to every player for the new phase
+  emitMatchSnapshotToAll(matchId, io);
+
   // Emit phase-specific events
   switch (nextPhase) {
     case 'night':
@@ -152,9 +156,16 @@ async function onPhaseTransition(
       // Announce morning results
       emitMorningAnnouncement(matchId, io);
       break;
-    case 'elimination':
-      // Elimination is handled by vote resolution
+    case 'elimination': {
+      const elimEvent = [...match.gameState.events]
+        .reverse()
+        .find((e) => e.type === 'player-eliminated' && e.round === match.round);
+      if (elimEvent?.targetId) {
+        const votes = typeof elimEvent.data?.votes === 'number' ? elimEvent.data.votes : 0;
+        emitElimination(matchId, io, elimEvent.targetId, votes);
+      }
       break;
+    }
   }
 
   logger.info('Phase transition broadcast', { matchId, nextPhase, roomId: room.id, actionsRequired: actionsRequired.length });

@@ -109,8 +109,9 @@ export const Avatar = memo(
     accessibilityLabel,
     onPress,
   }: AvatarProps) => {
-    // Use avatar as alias for source
-    const imageSource = source ?? avatar;
+    // Only treat object/require assets as Image sources; string avatar IDs fall back to crisp initials
+    const rawSource = source ?? avatar;
+    const imageSource = rawSource && typeof rawSource === 'object' ? rawSource : undefined;
     const theme = Theme as any;
     const dimension = SIZE_MAP[size];
     const ringWidth = RING_SIZE[size];

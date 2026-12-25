@@ -383,6 +383,7 @@ export interface ServerToClientEvents {
   'room:closed': () => void;
 
   // Game events
+  'game:state-sync': (data: { snapshot: ActiveMatchSnapshotDTO }) => void;
   'game:phase-changed': (data: { phase: GamePhase; round: number; phaseEndsAt: number }) => void;
   'game:role-reveal': (data: { role: RoleId; faction: Faction }) => void;
   'game:night-action-request': (data: { actions: NightActionType[]; validTargets: string[]; timeRemaining: number }) => void;
@@ -426,6 +427,7 @@ export interface ClientToServerEvents {
   'room:start-game': () => void;
 
   // Game events
+  'game:request-sync': () => void;
   'game:night-action': (data: NightAction) => void;
   'game:vote': (data: { targetId: string | 'abstain' }) => void;
   'game:confirm-vote': () => void;
@@ -463,6 +465,77 @@ export interface ChatMessage {
 
 export interface InterServerEvents {
   ping: () => void;
+}
+
+export interface PublicMatchPlayerDTO {
+  id: string;
+  nickname: string;
+  avatar: string;
+  initials: string;
+  alive: boolean;
+  isConnected: boolean;
+  isHost: boolean;
+  isMuted: boolean;
+  isSpeaking: boolean;
+  revealedRole?: RoleId;
+  revealedFaction?: Faction;
+}
+
+export interface MorningEliminationDTO {
+  playerId: string;
+  nickname: string;
+  avatar: string;
+  initials: string;
+  role?: RoleId;
+  faction?: Faction;
+}
+
+export interface ActiveMatchSnapshotDTO {
+  matchId: string;
+  roomId: string;
+  revision: number;
+  phase: GamePhase;
+  round: number;
+  phaseStartedAt: number;
+  phaseEndsAt: number;
+  players: PublicMatchPlayerDTO[];
+  self: {
+    playerId: string;
+    role: RoleId;
+    faction: Faction;
+    alive: boolean;
+    voteWeight: number;
+    availableActions: NightActionType[];
+    validTargets: string[];
+    submittedNightAction: NightAction | null;
+    submittedVoteTarget: string | 'abstain' | null;
+    voteLocked: boolean;
+    mafiaTeammateIds: string[];
+    investigationResults: Array<{
+      targetId: string;
+      targetName: string;
+      faction: Faction;
+      round: number;
+    }>;
+  };
+  votingCandidates: string[];
+  revoteActive: boolean;
+  morningAnnouncement?: {
+    round: number;
+    eliminated: MorningEliminationDTO[];
+    events: GameEvent[];
+  };
+  latestElimination?: {
+    playerId: string;
+    nickname: string;
+    avatar: string;
+    initials: string;
+    role?: RoleId;
+    faction?: Faction;
+    votes: number;
+    round: number;
+  };
+  voicePermissions: VoicePermissions;
 }
 
 export interface SocketData {

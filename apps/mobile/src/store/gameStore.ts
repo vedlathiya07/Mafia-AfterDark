@@ -5,7 +5,7 @@
 
 import { create } from 'zustand';
 import { subscribeWithSelector } from 'zustand/middleware';
-import { GameState, GamePhase, GamePlayer, Room, RoomSettings, RoleId, Faction, NightAction, Vote, GameEvent, PersonalVictory, ChatMessage, ChatChannel } from '@mafia-after-dark/shared';
+import { GameState, GamePhase, GamePlayer, Room, RoomSettings, RoleId, Faction, NightAction, NightActionType, Vote, GameEvent, PersonalVictory, ChatMessage, ChatChannel, ActiveMatchSnapshotDTO } from '@mafia-after-dark/shared';
 import { socketService } from '../services/socketService';
 
 export type VoiceConnectionStatus =
@@ -25,9 +25,19 @@ export interface GameStoreState {
 
   // Game state
   gameState: GameState | null;
+  matchSnapshot: ActiveMatchSnapshotDTO | null;
   currentPhase: GamePhase;
   phaseEndsAt: number;
   timeRemaining: number;
+  availableNightActions: NightActionType[];
+  validNightTargets: string[];
+  actionSubmissionState: 'idle' | 'selected' | 'submitting' | 'accepted' | 'rejected' | 'expired';
+  actionFeedback: string | null;
+  voteLocked: boolean;
+  mafiaTeammateIds: string[];
+  investigationResults: Array<{ targetId: string; targetName: string; faction: Faction; round: number }>;
+  morningAnnouncement: ActiveMatchSnapshotDTO['morningAnnouncement'] | null;
+  latestElimination: ActiveMatchSnapshotDTO['latestElimination'] | null;
 
   // Player state
   myRole: RoleId | null;
@@ -85,6 +95,11 @@ export interface GameStoreState {
   setPlayerReady: (playerId: string, ready: boolean) => void;
 
   setGameState: (state: GameState) => void;
+  applyMatchSnapshot: (snapshot: ActiveMatchSnapshotDTO) => void;
+  setActionSubmissionState: (state: 'idle' | 'selected' | 'submitting' | 'accepted' | 'rejected' | 'expired', feedback?: string | null) => void;
+  setAvailableNightActions: (actions: NightActionType[], validTargets: string[]) => void;
+  setMorningAnnouncement: (announcement: ActiveMatchSnapshotDTO['morningAnnouncement'] | null) => void;
+  setVoteLocked: (locked: boolean) => void;
   setPhase: (phase: GamePhase) => void;
   setPhaseEndsAt: (timestamp: number) => void;
   setTimeRemaining: (seconds: number) => void;
@@ -130,9 +145,19 @@ const initialState = {
   isHost: false,
   myPlayerId: null,
   gameState: null,
+  matchSnapshot: null,
   currentPhase: 'lobby' as GamePhase,
   phaseEndsAt: 0,
   timeRemaining: 0,
+  availableNightActions: [] as NightActionType[],
+  validNightTargets: [] as string[],
+  actionSubmissionState: 'idle' as 'idle' | 'selected' | 'submitting' | 'accepted' | 'rejected' | 'expired',
+  actionFeedback: null as string | null,
+  voteLocked: false,
+  mafiaTeammateIds: [] as string[],
+  investigationResults: [] as Array<{ targetId: string; targetName: string; faction: Faction; round: number }>,
+  morningAnnouncement: null as ActiveMatchSnapshotDTO['morningAnnouncement'] | null,
+  latestElimination: null as ActiveMatchSnapshotDTO['latestElimination'] | null,
   myRole: null,
   myFaction: null,
   alive: true,
@@ -283,6 +308,98 @@ export const useGameStore = create<GameStoreState>()(
     },
 
     // UI actions
+    setActionSubmissionState: (actionSubmissionState, feedback = null) =>
+      set({ actionSubmissionState, actionFeedback: feedback }),
+    setAvailableNightActions: (availableNightActions, validNightTargets) =>
+      set({ availableNightActions, validNightTargets }),
+    setMorningAnnouncement: (morningAnnouncement) => set({ morningAnnouncement }),
+    setVoteLocked: (voteLocked) => set({ voteLocked }),
+    applyMatchSnapshot: (snapshot) =>
+      set((state) => {
+        if (
+          state.matchSnapshot &&
+          state.matchSnapshot.matchId === snapshot.matchId &&
+          snapshot.revision < state.matchSnapshot.revision
+        ) {
+          return state;
+        }
+        const phaseChanged =
+          !state.matchSnapshot ||
+          state.matchSnapshot.phase !== snapshot.phase ||
+          state.matchSnapshot.round !== snapshot.round;
+
+        const playersMap = new Map<string, GamePlayer>();
+        for (const p of snapshot.players) {
+          const isSelf = p.id === snapshot.self.playerId;
+          playersMap.set(p.id, {
+            id: p.id,
+            nickname: p.nickname,
+            avatar: p.avatar,
+            initials: p.initials,
+            role: (isSelf ? snapshot.self.role : p.revealedRole || 'citizen') as RoleId,
+            faction: (isSelf ? snapshot.self.faction : p.revealedFaction || 'town') as Faction,
+            alive: p.alive,
+            voteWeight: isSelf ? snapshot.self.voteWeight : 1,
+            abilitiesUsed: {},
+            isHost: p.isHost,
+            spectatorLevel: 'none',
+          });
+        }
+
+        const nextGameState: GameState = {
+          roomId: snapshot.roomId,
+          phase: snapshot.phase,
+          round: snapshot.round,
+          maxRounds: state.gameState?.maxRounds ?? 8,
+          phaseEndsAt: snapshot.phaseEndsAt,
+          players: playersMap,
+          nightActions: new Map(),
+          votes: new Map(),
+          eliminatedPlayers: snapshot.players.filter((p) => !p.alive).map((p) => p.id),
+          personalVictories: state.gameState?.personalVictories ?? [],
+          events: snapshot.morningAnnouncement?.events ?? state.gameState?.events ?? [],
+          gameMode: state.currentRoom?.settings.gameMode ?? 'classic',
+          revoteCandidates: snapshot.revoteActive ? snapshot.votingCandidates : undefined,
+        };
+
+        const remainingSec = Math.max(0, Math.ceil((snapshot.phaseEndsAt - Date.now()) / 1000));
+
+        return {
+          matchSnapshot: snapshot,
+          gameState: nextGameState,
+          myPlayerId: snapshot.self.playerId,
+          currentPhase: snapshot.phase,
+          phaseEndsAt: snapshot.phaseEndsAt,
+          phaseDeadline: snapshot.phaseEndsAt,
+          timeRemaining: remainingSec,
+          myRole: snapshot.self.role,
+          myFaction: snapshot.self.faction,
+          alive: snapshot.self.alive,
+          voteWeight: snapshot.self.voteWeight,
+          availableNightActions: snapshot.self.availableActions,
+          validNightTargets: snapshot.self.validTargets,
+          myNightAction: snapshot.self.submittedNightAction,
+          nightAction: snapshot.self.submittedNightAction,
+          myVoteTarget: snapshot.self.submittedVoteTarget,
+          vote: snapshot.self.submittedVoteTarget,
+          voteLocked: snapshot.self.voteLocked,
+          votingCandidates: snapshot.votingCandidates,
+          revoteActive: snapshot.revoteActive,
+          tiedCandidates: snapshot.revoteActive ? snapshot.votingCandidates : [],
+          mafiaTeammateIds: snapshot.self.mafiaTeammateIds,
+          investigationResults: snapshot.self.investigationResults,
+          morningAnnouncement: snapshot.morningAnnouncement ?? (phaseChanged ? null : state.morningAnnouncement),
+          latestElimination: snapshot.latestElimination ?? (phaseChanged ? null : state.latestElimination),
+          selectedTarget: phaseChanged ? null : state.selectedTarget,
+          actionSubmissionState: snapshot.self.submittedNightAction || snapshot.self.voteLocked
+            ? 'accepted'
+            : phaseChanged
+            ? 'idle'
+            : state.actionSubmissionState,
+          actionFeedback: phaseChanged ? null : state.actionFeedback,
+        };
+      }),
+
     setShowRoleReveal: (show) => set({ showRoleReveal: show }),
     setRoleRevealComplete: (complete) => set({ roleRevealComplete: complete }),
     setSelectedTarget: (targetId) => set({ selectedTarget: targetId }),
@@ -326,6 +443,7 @@ export const useGameStore = create<GameStoreState>()(
     // Reset actions
     resetGame: () => set((state) => ({
       gameState: null,
+      matchSnapshot: null,
       currentPhase: 'lobby',
       phaseEndsAt: 0,
       timeRemaining: 0,
@@ -335,6 +453,15 @@ export const useGameStore = create<GameStoreState>()(
       myVoteTarget: null,
       myNightAction: null,
       voteWeight: 1,
+      availableNightActions: [],
+      validNightTargets: [],
+      actionSubmissionState: 'idle',
+      actionFeedback: null,
+      voteLocked: false,
+      mafiaTeammateIds: [],
+      investigationResults: [],
+      morningAnnouncement: null,
+      latestElimination: null,
       showRoleReveal: false,
       roleRevealComplete: false,
       selectedTarget: null,

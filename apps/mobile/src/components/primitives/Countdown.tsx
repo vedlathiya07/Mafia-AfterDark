@@ -147,22 +147,28 @@ export const Countdown = memo(
       color: warningColor.value,
     }));
 
+    // Sync remaining when external duration prop updates
+    useEffect(() => {
+      setRemaining(Math.max(0, Math.round(duration)));
+    }, [duration]);
+
     // Update progress
     useEffect(() => {
-      progress.value = withTiming(1 - remaining / duration, { duration: 100 });
-    }, [remaining]);
+      const safeDuration = Math.max(1, duration);
+      progress.value = withTiming(Math.max(0, Math.min(1, 1 - remaining / safeDuration)), { duration: 150 });
+    }, [remaining, duration]);
 
-    // Warning/critical color changes
+    // Warning/critical color changes (high-contrast on dark charcoal)
     useEffect(() => {
       if (remaining <= criticalThreshold) {
-        warningColor.value = withSpring(theme.semanticColors.faction.mafia.primary, AnimationPresets.buttonPress);
+        warningColor.value = withTiming('#E07A5F', { duration: 200 });
         pulseScale.value = withRepeat(
-          withTiming(1.1, { duration: 500, easing: Easing.inOut(Easing.quad) }),
+          withTiming(1.06, { duration: 500, easing: Easing.inOut(Easing.quad) }),
           -1,
           true
         );
       } else if (remaining <= warningThreshold) {
-        warningColor.value = withSpring(theme.semanticColors.status.warning, AnimationPresets.buttonPress);
+        warningColor.value = withTiming('#E5A93B', { duration: 200 });
         pulseScale.value = withRepeat(
           withTiming(1.05, { duration: 800, easing: Easing.inOut(Easing.quad) }),
           -1,
@@ -335,45 +341,87 @@ export const Countdown = memo(
       );
     }
 
+    // Compact variant: clean, high-contrast tabular MM:SS readout for headers
+    if (variant === 'compact') {
+      return (
+        <Box
+          style={[
+            {
+              paddingHorizontal: theme.spacing.sm,
+              paddingVertical: theme.spacing.xs,
+              backgroundColor: theme.semanticColors.surfaceOverlay,
+              borderRadius: theme.borderRadius.xs,
+              borderWidth: theme.borderWidth.thin,
+              borderColor:
+                remaining <= criticalThreshold
+                  ? '#E07A5F'
+                  : remaining <= warningThreshold
+                  ? '#E5A93B'
+                  : theme.semanticColors.borderDefault,
+              flexShrink: 0,
+              alignItems: 'center',
+              justifyContent: 'center',
+            },
+            style,
+          ]}
+          testID={testID}
+        >
+          <Animated.Text
+            style={[
+              {
+                fontSize: 16,
+                fontFamily: theme.typography.timerMedium.fontFamily,
+                fontWeight: '700',
+                fontVariant: ['tabular-nums'],
+                color: theme.semanticColors.textPrimary,
+              },
+              animatedTextStyle,
+            ]}
+          >
+            {formatTime(remaining)}
+          </Animated.Text>
+        </Box>
+      );
+    }
+
     // Linear variant
     return (
       <Box
         style={[{ width: '100%' }, style]}
         testID={testID}
       >
-        {variant !== 'compact' && (
-          <Box style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: theme.spacing.xs }}>
-            {variantConfig.showLabel && phase && (
-              <Text
-                variant="labelSmall"
-                style={{
-                  color: phaseColors.primary,
-                  textTransform: 'uppercase',
-                  letterSpacing: theme.letterSpacing.wider,
-                }}
-              >
-                {phase.charAt(0).toUpperCase() + phase.slice(1)} Phase
-              </Text>
-            )}
-            <Animated.Text style={[
-              {
-                fontSize: variantConfig.fontSize,
-                fontFamily: theme.typography.timerMedium.fontFamily,
-                fontWeight: theme.typography.timerMedium.fontWeight,
-                letterSpacing: theme.typography.timerMedium.letterSpacing,
-                color: theme.semanticColors.textPrimary,
-              },
-              animatedTextStyle,
-            ]}>
-              {formatTime(remaining)}
-            </Animated.Text>
-          </Box>
-        )}
+        <Box style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: theme.spacing.xs }}>
+          {variantConfig.showLabel && phase && (
+            <Text
+              variant="labelSmall"
+              style={{
+                color: phaseColors.primary,
+                textTransform: 'uppercase',
+                letterSpacing: theme.letterSpacing.wider,
+              }}
+            >
+              {phase.charAt(0).toUpperCase() + phase.slice(1)} Phase
+            </Text>
+          )}
+          <Animated.Text style={[
+            {
+              fontSize: variantConfig.fontSize,
+              fontFamily: theme.typography.timerMedium.fontFamily,
+              fontWeight: theme.typography.timerMedium.fontWeight,
+              fontVariant: ['tabular-nums'],
+              letterSpacing: theme.typography.timerMedium.letterSpacing,
+              color: theme.semanticColors.textPrimary,
+            },
+            animatedTextStyle,
+          ]}>
+            {formatTime(remaining)}
+          </Animated.Text>
+        </Box>
 
         <Box
           w="100%"
           h={variantConfig.trackHeight}
-          rounded="round"
+          rounded="xs"
           bg="borderDefault"
           overflow="hidden"
         >
